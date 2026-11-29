@@ -219,6 +219,7 @@ def runtime_files():
     assets = EntryAssets()
     assets.feed((ROOT / 'index.html').read_text(encoding='utf-8'))
     files = {'index.html', 'README.md', 'UPDATE-1.5.1.txt', 'UPDATE-1.5.txt', 'UPDATE-1.4.3.txt', 'UPDATE-1.4.2.txt', 'docs/clip-times.md', 'docs/national-vehicles.tsv', 'assets/depot-entry.webp', 'vendor/three.LICENSE', 'vendor/supabase-auth.LICENSE', 'vendor/realtime.LICENSE', 'vendor/tslib.LICENSE'} | assets.paths
+    files.add('js/depot-desk.js')  # Loaded on demand for an eligible online session.
     files.update(p.relative_to(ROOT).as_posix() for p in (ROOT / 'assets/flags').glob('*.webp'))
     for sector in ('city','field','desert','port','quarry','frost','burgstadt','cape','sawmill','airfield'):
         files.add(f'assets/sectors/{sector}.webp')

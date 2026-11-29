@@ -265,7 +265,22 @@ const Accounts = (() => {
       if (!player && tab) { try { sessionStorage.removeItem(authKey()); } catch { /* storage blocked */ } }
       message(errorText(e));
     }
-    finally { busy = false; ui(); if (!atEntry()) WinterSeason.refresh(true); }
+    finally {
+      busy = false; ui(); if (!atEntry()) WinterSeason.refresh(true);
+      const p = player;
+      if (p?.registered && !p.mail) {
+        // Every request uses this login's token, never the next profile's or a client-supplied sender.
+        p.mail = DepotMail.connect(p.id, (route, args) => {
+          if (p !== player) throw Error('account');
+          return rest(p,'rpc/city_tanks_depot_'+route+'_v1','POST',args);
+        }, async () => {
+          if (p !== player || p.conflict) return false;
+          capture(); await flush(p);
+          return p === player && !p.conflict && p.ack === p.snapshot;
+        });
+        p.mail.refresh();
+      }
+    }
   }
   function submit(event) {
     event.preventDefault(); const form = event.currentTarget, registering = form.dataset.mode === 'register';
@@ -298,7 +313,7 @@ const Accounts = (() => {
       // Local scope only: logging out here must not revoke the player's other devices.
       try { await sdk().signOut({scope:'local'}); } catch { /* still close the local session offline */ }
       sessionStorage.removeItem(authKey()); client?.stopAutoRefresh(); client = null;
-      player = null; Referrals.resetProfile(); rememberGuest(true); loadProgress(); changedProfile(); saveProgress();
+      p.mail?.dispose(); player = null; Referrals.resetProfile(); rememberGuest(true); loadProgress(); changedProfile(); saveProgress();
       formMode(false);
       message(p.snapshot === p.ack ? 'Вы вернулись в локальный гостевой ангар.' : 'Черновик аккаунта остался на устройстве до следующего входа. Вы играете как гость.');
     });

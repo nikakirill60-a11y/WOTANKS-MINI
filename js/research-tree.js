@@ -13,6 +13,7 @@ function researchState(id) {
     parent = researchParent(id);
   if (GameState.owned.includes(id))
     return { kind: 'owned', text: id === GameState.selected ? 'Выбран для боя' : 'В ангаре' };
+  if (GameState.pendingVehicles.includes(id)) return {kind:'locked', text:'Ожидает свободного слота в ангаре'};
   if (GameState.researched.includes(id)) {
     const cost=buybackCost(t), price=cost ? silverLabel(cost) : 'бесплатно';
     const full=HangarSlots.free()<=0, short=GameState.SILVER<cost;

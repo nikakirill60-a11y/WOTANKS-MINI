@@ -3,10 +3,10 @@
 const {PGlite}=require('@electric-sql/pglite'), {randomUUID,webcrypto}=require('node:crypto');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{stripTypeScriptTypes}=require('node:module');
 const source=file=>fs.readFileSync(path.join(__dirname,'../..',file),'utf8');
-async function database(t,{platoons=false,standings=false}={}) {
+async function database(t,{platoons=false,standings=false,depot=false}={}) {
   const db=await PGlite.create(); t.after(()=>db.close());
   await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth;
-    create table auth.users(id uuid primary key,email text unique,is_anonymous boolean default false,deleted_at timestamptz,raw_app_meta_data jsonb,raw_user_meta_data jsonb);
+    create table auth.users(id uuid primary key,email text unique,email_confirmed_at timestamptz default now(),is_anonymous boolean default false,deleted_at timestamptz,raw_app_meta_data jsonb,raw_user_meta_data jsonb);
     create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
     grant usage on schema auth to anon,authenticated,service_role;`);
   for(const file of ['winter_player_saves','player_signup_limits','player_referrals'])await db.exec(source(`db/${file}.sql`));
@@ -32,7 +32,15 @@ async function database(t,{platoons=false,standings=false}={}) {
     return (await tx.query(sql,args)).rows;
   });
   const rpc=async(uid,name,args=[],service=false)=>(await as(uid,`select public.${name}(${args.map((_,i)=>'$'+(i+1)).join(',')}) as result`,args,service))[0].result;
-  return {rows,identity,as,rpc};
+  let keeper;
+  if(depot) {
+    keeper=await identity('fixture_keeper@players.citytanks.invalid');
+    await db.transaction(async tx=>{
+      await tx.query("select set_config('city_tanks.depot_keeper_id',$1,true)",[keeper]);
+      await tx.exec(source('db/depot_orders.sql'));
+    });
+  }
+  return {rows,identity,as,rpc,keeper};
 }
 async function bridge(t,options) {
   const pg=await database(t,options), passwords=new Map(),sessions=new Map(),errors=[];
@@ -46,7 +54,8 @@ async function bridge(t,options) {
       if(passwords.has(body.email))return Response.json({code:'email_exists'},{status:422});
       const id=await pg.identity(body.email,body.app_metadata?.city_tanks_invite);passwords.set(body.email,{id,password:body.password});return Response.json({id},{status:201});}
   });
-  const state={dropCollect:false};
+  if(pg.keeper) passwords.set('fixture_keeper@players.citytanks.invalid',{id:pg.keeper,password:'fixture depot pass'});
+  const state={dropCollect:false,dropSend:false};
   const route=async r=>{
     const q=r.request(),u=new URL(q.url()),method=q.method(),headers={'content-type':'application/json','access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,PATCH,OPTIONS','access-control-allow-headers':'*','x-supabase-api-version':'2024-01-01'};
     const reply=(status,data)=>r.fulfill({status,headers,body:status===204?'':JSON.stringify(data)});
@@ -67,6 +76,12 @@ async function bridge(t,options) {
       if(u.pathname==='/auth/v1/logout')return reply(200,{});
       if(options?.platoons && u.pathname.endsWith('/rpc/city_tanks_platoon_frame_v1'))return reply(200,await pg.rpc(uid,'city_tanks_platoon_frame_v1',[body.ticket,body.packet]));
       if(options?.platoons && u.pathname.endsWith('/rpc/city_tanks_platoon_v1'))return reply(200,await pg.rpc(uid,'city_tanks_platoon_v1',[body.op,body.ticket,body.args]));
+      if(u.pathname.endsWith('/rpc/city_tanks_depot_inbox_v1'))return reply(200,options?.depot?await pg.rpc(uid,'city_tanks_depot_inbox_v1'):{dispatch:false,items:[]});
+      if(options?.depot && u.pathname.endsWith('/rpc/city_tanks_depot_roster_v1'))return reply(200,await pg.as(uid,'select * from public.city_tanks_depot_roster_v1()'));
+      if(options?.depot && u.pathname.endsWith('/rpc/city_tanks_depot_send_v1')){
+        const ok=await pg.rpc(uid,'city_tanks_depot_send_v1',[body.ticket,body.recipient,body.kind,body.units,body.vehicle]);
+        if(state.dropSend){state.dropSend=false;return r.abort();}return reply(200,ok);
+      }
       if(u.pathname.endsWith('/rpc/city_tanks_clock_v1'))return reply(200,'2026-11-22T12:00:00Z');
       if(u.pathname.endsWith('/rpc/city_tanks_invite_v1'))return reply(200,await pg.rpc(uid,'city_tanks_invite_v1',[body.payout,body.gift]));
       if(u.pathname.endsWith('/rpc/city_tanks_referral_collect_v1')){

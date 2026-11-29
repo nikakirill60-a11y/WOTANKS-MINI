@@ -33,6 +33,13 @@ const HangarSlots = (() => {
     award(id);
     delete GameState.rentalBattles[id];
   }
+  // Keep a permanent issue through full-garage reloads and conversion of an old promo rental.
+  // The receipt alone never recreates a sold machine or grants a second berth.
+  function issue(id) {
+    awardPermanent(id);
+    if (!GameState.fleetReceipts.includes(id)) GameState.fleetReceipts.push(id);
+    if (!DB[id].source && !GameState.researched.includes(id)) GameState.researched.push(id);
+  }
   function deliver(g = GameState) {
     const delivered = g.pendingVehicles.splice(0, Math.max(0, free(g)));
     g.owned.push(...delivered);
@@ -40,7 +47,7 @@ const HangarSlots = (() => {
     return delivered;
   }
   function removeVehicle(id, g) {
-    for (const list of [g.owned, g.pendingVehicles]) {
+    for (const list of [g.owned, g.pendingVehicles, g.fleetReceipts]) {
       const i = list.indexOf(id);
       if (i !== -1) list.splice(i, 1);
     }
@@ -60,8 +67,10 @@ const HangarSlots = (() => {
   function restore(g, beforeRentalCounters) {
     // Grandfather an existing fleet, not extra free space. Selling never erases an earned slot.
     g.garageSlots = Math.max(BASE_GARAGE_SLOTS, g.owned.length, Number.isSafeInteger(g.garageSlots) ? g.garageSlots : 0);
+    g.fleetReceipts = [...new Set(g.fleetReceipts.map(savedTankId).filter(Boolean))];
     g.pendingVehicles = [...new Set(g.pendingVehicles.map(savedTankId))].filter(id =>
-      id && ['collection','advent'].includes(DB[id].source) && !g.owned.includes(id));
+      id && !g.owned.includes(id) && (g.fleetReceipts.includes(id) || ['collection','advent'].includes(DB[id].source)));
+    g.fleetReceipts = g.fleetReceipts.filter(id => received(id,g));
     const saved = g.rentalBattles;
     g.rentalBattles = {};
     // Receipts cap the saved remainder; they are not a reason to refill it on load.
@@ -70,7 +79,7 @@ const HangarSlots = (() => {
       if (rentalBattles && g.usedPromos.includes(code)) limits.set(id, (limits.get(id) || 0) + rentalBattles);
     }
     for (const [id, limit] of limits) {
-      if (!received(id, g)) continue;
+      if (!received(id, g) || g.fleetReceipts.includes(id)) continue;
       // Only the original ARTA grant existed before counters were saved.
       const arta = CONFIG.PROMOCODES.ARTA;
       const legacyArta = beforeRentalCounters && id === arta.vehicle && g.usedPromos.includes('ARTA') && limit === arta.rentalBattles;
@@ -79,12 +88,12 @@ const HangarSlots = (() => {
       else removeVehicle(id, g); // an exhausted/broken rental must not turn into permanent ownership
     }
     // T67 can also be owned outright. Only an explicit rental counter means a loan.
-    if (received('T67', g) && Object.hasOwn(saved, 'T67')) {
+    if (received('T67', g) && !g.fleetReceipts.includes('T67') && Object.hasOwn(saved, 'T67')) {
       if (Number.isSafeInteger(saved.T67) && saved.T67 > 0) g.rentalBattles.T67 = Math.min(5, saved.T67);
       else removeVehicle('T67', g);
     }
     deliver(g);
   }
   const fullMessage = () => `Ангар заполнен (${GameState.owned.length}/${GameState.garageSlots}). Освободите место или получите слот из контейнера.`;
-  return {free, received, park, award, awardPermanent, deliver, release, rentalTerm, useRentalBattle, restore, fullMessage};
+  return {free, received, park, award, awardPermanent, issue, deliver, release, rentalTerm, useRentalBattle, restore, fullMessage};
 })();

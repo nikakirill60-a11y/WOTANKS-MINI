@@ -78,6 +78,7 @@ function decodeProgress(data) {
   // An explicitly sold last tank is not a new/corrupt profile. Never respawn it on reload.
   const savedEmpty = Array.isArray(data.owned) && !data.owned.length && data.selected === null;
   if (!restored.owned.length && !savedEmpty) restored.owned = defaults.owned;
+  restored.depotReceipts = [...new Set(restored.depotReceipts.filter(DepotMail.validTicket))].slice(-32);
   restored.selected = savedTankId(data.selected);
   HangarSlots.restore(restored, !Object.hasOwn(data, 'rentalBattles'));
   // Pre-1.4.2 tracked possession, not sales. A surviving research vehicle proves

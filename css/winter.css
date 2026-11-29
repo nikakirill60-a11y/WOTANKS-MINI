@@ -95,3 +95,9 @@ body[data-hangar=winter] #ui {
 .invite-text-btn { background:none; color:#edcd94; border:none; text-decoration:underline; font:inherit; cursor:pointer; padding:6px 0; }
 #invite-preview { margin-top:7px; } #invite-offer:not([hidden]) { margin-top:7px; color:#f4daac; }
 #referral-notice { margin:8px 0; padding:8px 12px; border-left:2px solid #e9c580; background:#203947; color:#f2dfbd; font:600 13px/1.45 'Segoe UI',sans-serif; }
+
+#depot-desk { max-width:460px; }
+#depot-desk fieldset { margin:18px 0 0; padding:0; border:0; display:grid; gap:12px; min-width:0; }
+#depot-desk label { display:grid; gap:5px; color:#c9dae1; font-weight:600; }
+#depot-desk input,#depot-desk select { min-width:0; width:100%; min-height:40px; padding:7px; border:1px solid #536875; border-radius:4px; background:#101f29; color:#f0f6fa; font-size:16px; }
+#depot-desk [data-summary],#depot-desk [role=status] { overflow-wrap:anywhere; }

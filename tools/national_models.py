@@ -27,6 +27,11 @@ def seat_gun(data):
 
 
 def prepare(data):
+    if data['id'] == 'NAT009':
+        # The export's yaw joint is inside the chassis. Its deck has a 20-sided
+        # rim centred at (2, 651) mm with its top at y=1602. The turret
+        # skirt is already local to its ring at y=0; keep the local gun joint.
+        data['pivot'] = [.002, 1.602, .651]
     if 'BlitzKit' in data['source']:
         # These twelve viewers face -Z, with their pitch pivot at the barrel's
         # bounding-box centre. Preserve the assembled neutral pose, then rotate

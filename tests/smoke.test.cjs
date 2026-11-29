@@ -437,7 +437,7 @@ test('offline team modes use the shared 3D asset; touch driving/firing, replay a
     await require('./fixtures/sortie-map.cjs')(page,map);await click(name);await chooseControls(page,type);await ready(page);
     const units=await page.evaluate(()=>{
       const tiers=new Set(GameState.units.map(u=>u.tier)), own=GameState.player.tier;
-      const pool=Object.values(DB).filter(t=>tiers.has(t.tier) && (!t.source || ['collection','premium'].includes(t.source))).map(t=>t.id);
+      const pool=LISTED_TANKS.filter(t=>tiers.has(t.tier) && (!t.source || ['collection','premium'].includes(t.source))).map(t=>t.id);
       const mover=GameState.units.findIndex(u=>u.bot && !u.isSPG);
       return {n:BattleView.stats().units,poolSize:pool.length,inBand:Math.max(...tiers)-Math.min(...tiers)<=1 && tiers.has(own),
         shared:GameState.units.every(u=>pool.includes(u.id)&&u.modelAsset===GameState.units.find(t=>t.id===u.id).modelAsset),
@@ -641,7 +641,7 @@ test('all ten selected plans become playable WebGL arenas with exploration, cont
         } finally {delete performance.now;Date.now=clock;Math.random=rng;}
         const allies=g.units.filter(u=>u.team!=='enemy'),enemies=g.units.filter(u=>u.team==='enemy');
         const tiers=new Set(g.units.map(u=>u.tier));
-        const reserves=Object.values(DB).some(t=>tiers.has(t.tier) && (!t.source || ['premium','collection'].includes(t.source)) && !allies.some(u=>u.id===t.id));
+        const reserves=LISTED_TANKS.some(t=>tiers.has(t.tier) && (!t.source || ['premium','collection'].includes(t.source)) && !allies.some(u=>u.id===t.id));
         const different=!reserves || enemies.some(e=>!allies.some(u=>u.id===e.id));
         const inBand=Math.max(...tiers)-Math.min(...tiers)<=1;
         const onBase=g.units.filter(u=>u.bot && u.isSPG).every(u=>!u.bot.scout && u.bot.sector<0 && Math.hypot(u.x-u.bot.post.x,u.y-u.bot.post.y)<65);

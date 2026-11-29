@@ -97,7 +97,7 @@ function makeRosters(playerId, size, random = Math.random, seats = [playerId]) {
     else if (roll < .75) high = tier;
     else low = tier;
   }
-  const pool = Object.values(DB).filter(t => t.tier >= low && t.tier <= high &&
+  const pool = LISTED_TANKS.filter(t => t.tier >= low && t.tier <= high &&
     (!t.source || t.source === 'premium' || t.source === 'collection'));
   const count = (m, key) => m.get(key) || 0;
   function deal(fixed) {

@@ -47,7 +47,7 @@ function game() {
     vm.runInContext(readFileSync(path.join(root, file + '.js'), 'utf8'), ctx, { filename: file });
   }
   return vm.runInContext(
-    '({DB,PLAYABLE_NATIONS,makeRosters,BOT_CLEARANCE,BATTLE_UNITS_PER_METRE,BattleRecon,BattleMaps,BattleNavigation,battleFormation,BotAI,GameState,Tank,damageWall,canSee,teamSees,CombatMechanics,WeatherEngine,TrackDrive,getTerrainAt,nearestBattleWall,crossesMapRect})',
+    '({DB,LISTED_TANKS,PLAYABLE_NATIONS,makeRosters,BOT_CLEARANCE,BATTLE_UNITS_PER_METRE,BattleRecon,BattleMaps,BattleNavigation,battleFormation,BotAI,GameState,Tank,damageWall,canSee,teamSees,CombatMechanics,WeatherEngine,TrackDrive,getTerrainAt,nearestBattleWall,crossesMapRect})',
     ctx
   );
 }
@@ -220,11 +220,11 @@ const wall = () => ({ type: 'building', solid: true, x: -30, y: -110, w: 60, h: 
 
 // Use a deterministic stream for coverage; production calls the same deal with Math.random.
 test('separate rosters: every player model and size, all research nations, premium and collectible bots on both sides, distinct models whenever the match band permits', () => {
-  const { DB, PLAYABLE_NATIONS, GameState:g, makeRosters } = game();
+  const { DB, LISTED_TANKS, PLAYABLE_NATIONS, GameState:g, makeRosters } = game();
   let seed = 113;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const specialBots = [new Set(), new Set()];
-  const pool = Object.values(DB).filter(t=>!t.source || ['premium','collection'].includes(t.source));
+  const pool = LISTED_TANKS.filter(t=>!t.source || ['premium','collection'].includes(t.source));
   const owned = JSON.stringify([g.owned, g.rentalBattles, g.usedPromos]);
   for (const player of Object.values(DB)) for (const size of [7,10,15]) {
     for (const roll of [random, () => 0]) {
@@ -253,7 +253,8 @@ test('separate rosters: every player model and size, all research nations, premi
         assert.ok(enemies.some(id => !allies.includes(id)), player.id+' '+size+' distinct sets with a reserve');
     }
   }
-  const eligibleSpecials = new Set(Object.values(DB).filter(t => t.source === 'premium' || t.source === 'collection').map(t => t.id));
+  const eligibleSpecials = new Set(pool.filter(t => t.source).map(t => t.id));
+  assert.ok(!eligibleSpecials.has('KV13_PT') && eligibleSpecials.has('NAT009'));
   for (const seen of specialBots) assert.deepEqual(seen, eligibleSpecials);
   const enemies = new Set(), allies = new Set(), spgCount = [0,0]; let sameFirst = 0;
   for(let k=0;k<400;k++) {

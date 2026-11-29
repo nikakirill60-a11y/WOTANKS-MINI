@@ -30,7 +30,7 @@ test('branch 01 uses the ten supplied stat lines and ten distinct playable model
   assert.ok(line.every(id => DB[id].nat==='ussr'));
   assert.equal(new Set(line).size,10);
   assert.deepEqual(line.map(researchParent),[undefined,...line.slice(0,-1)]);
-  assert.equal(new Set(Object.values(DB).map(t=>t.file)).size,428);
+  assert.equal(new Set(Object.values(DB).map(t=>t.file)).size,429);
   assert.equal(DB.IS.file,'is.mesh.js');assert.equal(DB.IS3.file,'is-3.mesh.js');
   for (const spec of Object.values(DB)) for (const key of ['file','thumbnail'])
     assert.ok(fs.statSync(path.join(root,'models',spec[key])).size > 0);
@@ -45,7 +45,7 @@ test('Germany: ten supplied stat lines, chosen primary loadouts, prices and inde
     ['SPIC',880,220,1,6800,175,15,15,58], ['HWK12',1100,240,1,6800,190,15,15,65],
     ['RU251',1350,250,1,5800,210,25,20,72], ['RHMPZW',1650,320,1,7200,235,30,20,75]
   ]);
-  assert.equal(Object.keys(DB).length,429);
+  assert.equal(Object.keys(DB).length,430);
   for(const [i,t] of rows.entries()){
     assert.ok(t.tier===i+1 && t.nat==='germany' && t.cls==='lt');assert.equal(t.xp,soviet[i].xp);
     assert.equal(researchParent(t.id),rows[i-1]?.id);const u=new Tank(t.id,0,0,'enemy');
@@ -207,7 +207,7 @@ test('each vehicle uses its transparent offline WebP and data-only mesh; shared 
     const data=JSON.parse(model.slice('BattleModels.receive('.length,-3));assert.equal(data.id,t.id==='OBJ-263-X'?'OBJ-263':t.id);assert.equal(data.meshes.length,
       ({...assaultGroups,NAT090:4,NAT095:4,NAT103:4,AMD178B:4,HOTCHKISSEBR:4,LYNX6X6:4,EBR90:4,EBR105:4,TAS:2,T55A:3,TL7OLEN:10,GPZ:4,'SU-100M1':4,'SU-101':4,'SU-122-54':4,'OBJ-2684':4,
         'SAU-40':4,'ARL-V39':4,'AMX-AC-46':4,'AMX-AC-48':4,FOCH:4,'FOCH-155':4})[t.id] ?? 5);
-  }assert.equal(icons.size,427);assert.ok(fs.readFileSync(path.join(root,'models',DB.NAT086.thumbnail)).equals(fs.readFileSync(path.join(root,'models',DB.NAT085.thumbnail))));assert.equal(DB['OBJ-263-X'].thumbnail,DB['OBJ-263'].thumbnail);
+  }assert.equal(icons.size,428);assert.ok(fs.readFileSync(path.join(root,'models',DB.NAT086.thumbnail)).equals(fs.readFileSync(path.join(root,'models',DB.NAT085.thumbnail))));assert.equal(DB['OBJ-263-X'].thumbnail,DB['OBJ-263'].thumbnail);
   assert.ok(!fs.readdirSync(path.join(root,'models')).some(f=>f.endsWith('.html')));
 });
 

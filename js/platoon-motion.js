@@ -95,6 +95,7 @@ class PlatoonPrediction {
       o[i]-=change; p[k]=this.renderValue(k)+o[i];
     });
     p.tAngle=wrapAngle(p.tAngle); p.angle=wrapAngle(p.angle);
+    p.constrainTraverse(); // smoothing two world bearings must not move a fixed mount off its hull
     p.driveSpeed=b.driveSpeed; p.yawRate=b.yawRate;
     p.vx=b.vx; p.vy=b.vy; p.speedKmh=b.speedKmh; p.currentTerrain=b.currentTerrain; p.isMoving=b.isMoving;
   }
@@ -150,6 +151,7 @@ class PlatoonPlayback {
         if (y[11]&32) { const c=Math.cos(yaw/2),s=Math.sin(yaw/2);
           p.x+=lead*(c*y[15]-s*y[16]); p.y+=lead*(s*y[15]+c*y[16]); }
       }
+      p.constrainTraverse();
     }
   }
 }

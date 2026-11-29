@@ -22,7 +22,8 @@ const { chromium } = require('../tests/node_modules/playwright-core'),
     const page = await browser.newPage({ offline: true });
     await page.goto(pathToFileURL(file).href);
     const vehicles = await page.evaluate((ids) => {
-      const selected = ids.length ? [...new Set(ids)] : Object.keys(DB);
+      // A routine catalogue rebuild must not repaint archived cut-outs.
+      const selected = ids.length ? [...new Set(ids)] : LISTED_TANKS.map(t=>t.id);
       return selected.map((id) => {
         if (!Object.hasOwn(DB, id)) throw Error('Unknown tank: ' + id);
         return [id, DB[id].thumbnail];

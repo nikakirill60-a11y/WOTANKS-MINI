@@ -9,7 +9,7 @@ test('114 supplied rows, four held only; 110 independent playable records, exact
   for(const src of ['models/catalog','models/running-gear','js/tree-event','js/config','js/battle-space','js/tank'])
     vm.runInContext(fs.readFileSync(path.join(root,src+'.js'),'utf8'),ctx);
   const {DB,BRANCHES,NATIONAL_TANKS,WHEEL_FITS,Tank,m}=vm.runInContext('({DB,BRANCHES,NATIONAL_TANKS,WHEEL_FITS,Tank,m:BATTLE_UNITS_PER_METRE})',ctx);
-  assert.equal(rows.length,114);assert.equal(active.length,110);assert.equal(Object.keys(DB).length,428);
+  assert.equal(rows.length,114);assert.equal(active.length,110);assert.equal(Object.keys(DB).length,429);
   assert.deepEqual(Array.from(NATIONAL_TANKS,t=>t.id).sort(),active.map(t=>t.id).sort());
   assert.deepEqual(rows.filter(t=>!t.triangles).map(t=>t.id),['NAT015','NAT060','NAT082','NAT087']);
   const blitz=[];

@@ -13,6 +13,16 @@ def encode(rows, fmt):
     return base64.b64encode(b''.join(struct.pack(fmt, *row) for row in rows)).decode('ascii')
 
 
+def fit_toldi_gun(data):
+    # In this export the gun vertices carry their own height above the old
+    # hinge. Rebase to the barrel axis and close the small gap at rest.
+    delta = (10, 1537, 0)
+    gun = next(m for m in data['meshes'] if m[0] == 'gun')
+    gun[1] = encode((tuple(v-o for v,o in zip(p,delta)) for p in triples(gun[1], '<hhh')), '<hhh')
+    data['gunPivot'] = [v+d/1000 for v,d in zip(data['gunPivot'], delta)]
+    data['gunPivot'][2] -= .035
+
+
 def fit_turan(data):
     # Hull ring: centre (3, 1511, 444). The centroid of the turret's six lower
     # skirt corners is (1, 21, 149) in the old pivot frame. Move the local gun
@@ -106,6 +116,8 @@ def prepare(data, slug):
     import national_models
     if data['source'].startswith(national_models.ARCHIVE+' / '):
         return national_models.prepare(data)
+    if data['id'] == 'TOLDI1':
+        fit_toldi_gun(data)
     if data['id'] == 'AMX13M24':
         fit_m24(data)
     if data['id'] in ('BC15555','BC15558'):

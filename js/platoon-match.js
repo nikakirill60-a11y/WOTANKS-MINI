@@ -2,6 +2,9 @@
 // Peers send driving/aim intent only. No peer simulates bots, reports hits or sets HP.
 class PlatoonMatch {
   static interval = 100;
+  // The deterministic deal depends on the catalogue as well as the map. A 1.5
+  // peer must not apply 1.5.1 pose/HP tuples to a different set of vehicles.
+  static get atlas() { return '1.5.1:' + GameState.arena.spec.seed; }
   static pose = PlatoonMotion.pose;
   static signals = {KeyZ:'Атакую!', KeyX:'Нужна помощь!', KeyC:'Защищаем базу!', KeyV:'Так точно', KeyB:'Никак нет'};
   constructor(room, service) {
@@ -128,7 +131,7 @@ class PlatoonMatch {
     }
     const on=BattleInput.running && !GameState.player.dead && !document.hidden;
     const n=++this.sequence;
-    const sent=this.send('drive',{...c,n,atlas:GameState.arena.spec?.seed,...(action && on && {action,value})});
+    const sent=this.send('drive',{...c,n,atlas:PlatoonMatch.atlas,...(action && on && {action,value})});
     if (sent) { this.lastSent=c; this.sentAt=now; this.prediction?.markSent(n); }
     return sent;
   }
@@ -141,7 +144,7 @@ class PlatoonMatch {
         ![cmd.forward,cmd.turn,cmd.yaw,cmd.pitch].every(Number.isFinite)) return;
     const p = GameState.units[seat], prev = this.inputs.get(seat);
     if (!p || p.driverSeat!==seat || cmd.n <= (prev?.n ?? -1)) return;
-    if (cmd.atlas!==GameState.arena.spec?.seed) { this.service.wrongAtlas(); return; }
+    if (cmd.atlas!==PlatoonMatch.atlas) { this.service.wrongAtlas(); return; }
     const now = performance.now(); this.seen.set(seat,now);
     const point = pair => Array.isArray(pair) && pair.length===2 && pair.every(Number.isFinite)
       ? [bounded(pair[0],-GameState.arena.bounds.x,GameState.arena.bounds.x),bounded(pair[1],-GameState.arena.bounds.y,GameState.arena.bounds.y)] : null;
@@ -200,7 +203,7 @@ class PlatoonMatch {
   // Poses are compact tuples in stable formation order, never serialized Tank objects.
   snapshot() {
     const g=GameState, now=BattleClock.now(), q=(x,d=100)=>Math.round(x*d)/d;
-    return {n:++this.sequence, atlas:g.arena.spec?.seed, tick:ticks, units:g.units.map(u=>[
+    return {n:++this.sequence, atlas:PlatoonMatch.atlas, tick:ticks, units:g.units.map(u=>[
       ...PlatoonMatch.pose.map((k,i)=>q(u[k],i<3?100:10000)), q(u.hp),
       +u.dead | (+u.visible<<1) | (+!!u.spotted<<2) | (+u.airborne<<3) | (+u.trackBroken<<4) | (+u.isMoving<<5),
       q(u.speedKmh), u.currentTerrain, u.shotsFired||0, q(u.vx), q(u.vy)]),
@@ -224,7 +227,7 @@ class PlatoonMatch {
     if (!this.live || this.host || !this.playback || !w || !Number.isSafeInteger(w.tick) || w.tick<0 || !Number.isSafeInteger(w.n) || w.n<=this.lastWorld || w.units?.length!==g.units.length ||
         !w.units.every(r=>Array.isArray(r) && r.length===17 && r.slice(0,13).every(Number.isFinite) && Object.hasOwn(CONFIG.TERRAIN,r[13]) && r.slice(14).every(Number.isFinite))) return;
     // Wall/tree indices refer to a particular blueprint, not just a map name.
-    if (w.atlas!==g.arena.spec?.seed) { this.service.wrongAtlas(); return; }
+    if (w.atlas!==PlatoonMatch.atlas) { this.service.wrongAtlas(); return; }
     const now = performance.now(), gunTime = BattleClock.now();
     if (!this.playback.push(w,now,this.http)) return;
     const gap=now-this.worldAt; this.worldAt=now; this.seen.set(0,now);

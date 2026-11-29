@@ -38,9 +38,9 @@ const Platoons = (() => {
   }
   function open() {
     if (session || GameState.gameActive || battleLaunch || Accounts.switching) return;
-    const conn=Accounts.platoonConnection(), map=document.getElementById('map-select').value;
+    const conn=Accounts.platoonConnection();
     if (conn) session={conn,ticket:lease(),lastOK:performance.now(),chain:Promise.resolve(),room:null};
-    el('vehicle').textContent=(DB[GameState.selected]?.n || 'Выберите машину в ангаре')+' · ваша карта: '+BattleMaps.specs[map].name;
+    el('vehicle').textContent=(DB[GameState.selected]?.n || 'Выберите машину в ангаре')+' · при создании взвода карта выбирается случайно для всей команды';
     el('device').value=matchMedia('(pointer: coarse)').matches?'mobile':'pc'; el('key').value='';
     paint(session); status(''); desk.showModal();
   }
@@ -105,7 +105,7 @@ const Platoons = (() => {
       s.prepAt=performance.now();
       s.net=new PlatoonMatch(s.room,{
         finish:result=>request(s,'finish',{result}), lost:()=>fail(s,'Потеряна связь между участниками.'),
-        wrongAtlas:()=>fail(s,'Разные версии карты. Откройте одну и ту же сборку игры.'),
+        wrongAtlas:()=>fail(s,'Разные версии игры или карты. Для взвода откройте одну и ту же сборку.'),
         fallback:()=>request(s,'relay'), frame:packet=>s.conn.frame(s.ticket,packet)
       });
       GameState.controlMode=el('device').value; document.body.classList.toggle('mobile-mode',GameState.controlMode==='mobile');
@@ -131,7 +131,7 @@ const Platoons = (() => {
       const args={};
       if (op==='create' || op==='join') {
         args.tank=GameState.selected;
-        if (op==='create') args.map=document.getElementById('map-select').value;
+        if (op==='create') args.map=BattleMaps.randomId();
         else args.code=el('key').value.trim().toUpperCase();
         status('Проверяем машину и подключаемся…'); await s.conn.sync(); if (s!==session) return;
       } else if (op==='ready') args.ready=!s.room.members.find(m=>m.seat===s.room.me).ready;

@@ -443,9 +443,11 @@ const BattleView = (() => {
       const tilt = u.suspensionPitch;
       if (v.cradle) v.cradle.rotation.x = -tilt;
       v.gun.rotation.x = tilt - u.aimPitch;
-      const recoil = Math.max(0, 1 - (now - u.lastShot) / 140);
-      v.gun.position.z =
-        u.modelAsset.gunPivot[2] - (u.modelAsset.suspension || u.modelAsset.upperBox ? 0 : 0.12 * recoil);
+      // Slide along the pitched barrel in its parent's frame. A paused or
+      // resynced clock must never send the mesh outside its mount.
+      const recoil = u.modelAsset.suspension || u.modelAsset.upperBox ? 0 : .12 * bounded(1 - (now - u.lastShot) / 140, 0, 1);
+      const joint = u.modelAsset.gunPivot;
+      v.gun.position.set(joint[0], joint[1] + recoil * Math.sin(v.gun.rotation.x), joint[2] - recoil * Math.cos(v.gun.rotation.x));
       v.shade.position.set(u.x, surfaceHeight(u.x, u.y) + 0.22, u.y);
       v.shade.rotation.set(-u.groundPitch, v.root.rotation.y, u.groundRoll, 'YXZ');
       v.shade.rotateX(-Math.PI / 2);

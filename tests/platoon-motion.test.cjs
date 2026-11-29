@@ -17,7 +17,7 @@ function machine(seat) {
   const {g,Tank,Match,Playback,bodyTick}=vm.runInContext('const TICK=1000/60; let ticks=0; ({g:GameState,Tank,Match:PlatoonMatch,Playback:PlatoonPlayback,bodyTick:()=>++ticks})',ctx);
   const members=[{seat:0,tank:'KV1'},{seat:1,tank:'T67'}];
   g.units=members.map(({seat,tank})=>Object.assign(new Tank(tank,0,0,'player'),{driverSeat:seat,fieldKit:{}}));
-  g.player=g.units[seat];g.arena={bounds:{x:5000,y:5000},trees:[]};g.walls=[];
+  g.player=g.units[seat];g.arena={spec:{seed:100},bounds:{x:5000,y:5000},trees:[]};g.walls=[];
   g.navigation={recon:{teams:[{visited:[-1]}]}};g.gameActive=true;
   const n=new Match({id:'ca111cab',me:seat,members},{});
   n.send=(event,payload)=>{env.out.push(payload);return true;}; n.start();

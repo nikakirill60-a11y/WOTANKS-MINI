@@ -11,7 +11,7 @@ test('20% victory roll is separate from opening a national box; no roll on loss 
   const {page}=await openGame(t);
   const nations=await page.evaluate(()=>{
     const never=()=>{throw Error('unexpected roll');};
-    for(const id of ['BT42','V440','NAT015','does-not-exist']){
+    for(const id of ['BOB_SEMPLE','BT42','V440','NAT015','does-not-exist']){
       const g={player:{id},inventory:{}};if(nationalVictoryBox(g,true,never) || Object.keys(g.inventory).length)throw Error(id);
     }
     const result=[];
@@ -183,7 +183,7 @@ test('training and tutorial never roll either container; practice currency bonus
       const text=document.getElementById('result-tree').textContent;backToGarage();return {training,tutorial,draws,text};
     },{mode,won});
     assert.equal(result.training,practice);assert.equal(result.tutorial,mode==='tutorial');assert.deepEqual(result.draws,practice?[0,0]:[1,+won]);
-    const after=await saved();assert.deepEqual([after.SILVER-before.SILVER,after.XP-before.XP,after.GOLD-before.GOLD],[110,won?330:110,won?55:11]);
+    const after=await saved();assert.deepEqual([after.SILVER-before.SILVER,after.XP-before.XP,after.GOLD-before.GOLD],[110,won?330:110,won?110:11]);
     if(practice){assert.match(result.text,/контейнеры не выдаются/);assert.doesNotMatch(result.text,/получен|не выпал/i);}
     else{inventory.ornament++;if(won)inventory['national-ussr']++;assert.match(result.text,/Получен ёлочный ларец/);}
     assert.deepEqual(after.inventory,inventory);before=after;

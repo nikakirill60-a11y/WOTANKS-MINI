@@ -124,8 +124,8 @@ test('actual 3D branches and completed sorties follow the chosen slots, not tota
     creditDamage(GameState.player,200);creditKill(GameState.player,500);
     const rand=Math.random;try {Math.random=()=>.299999;endBattle(true);endBattle(true);}finally{Math.random=rand;}
   });
-  // One of each hung: +15% each; base silver 300*2, XP 800*2 + tier XP 500, gold 50*2.
-  const win=await saved();assert.deepEqual([win.SILVER-before.SILVER,win.XP-before.XP,win.GOLD-before.GOLD,win.totalBattles,win.lifetimeWins],[690,2415,115,1,1]);
+  // One of each hung: +15% each; base silver 300*2, XP 800*2 + tier XP 500, gold 100*2.
+  const win=await saved();assert.deepEqual([win.SILVER-before.SILVER,win.XP-before.XP,win.GOLD-before.GOLD,win.totalBattles,win.lifetimeWins],[690,2415,230,1,1]);
   assert.deepEqual(win.inventory,{ornament:1});assert.deepEqual(win.boosters,{silver:0,xp:0,gold:0});assert.match(await page.locator('#result-tree').innerText(),/Получен ёлочный ларец/);
   await page.locator('#result-screen button').click();await click('Ёлка');await hook(page,3).selectOption('');await click('В ангар');
   await page.waitForFunction(()=>window.branches?.[2]===null && branches[3]==='ornament-fir');

@@ -2,11 +2,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { openGame } = require('./winter-harness.cjs');
 
-// Launch each training sector via the normal picker; observe the actual WebGL
+// Launch each training sector using controlled map draws; observe the actual WebGL
 // batches rather than comparing the blueprint to a second list of coordinates.
 test('all ten training sectors: offline scenery fits the physical cover and disappears with its owner', async (t) => {
   const { page } = await openGame(t, { webgl: true, mobile: true });
-  const sectors = await page.locator('#map-select option').evaluateAll((opts) => opts.map((o) => o.value));
+  const sectors = await page.locator('#atlas-sector option').evaluateAll((opts) => opts.map((o) => o.value));
   assert.equal(sectors.length, 10);
   await page.evaluate(() => {
     const build = buildBattleWorld;
@@ -16,8 +16,10 @@ test('all ten training sectors: offline scenery fits the physical cover and disa
       return world;
     };
   });
+  await page.locator('#sector-atlas summary').click();
   for (const id of sectors) {
-    await page.selectOption('#map-select', id);
+    await page.selectOption('#atlas-sector',id);
+    await require('./fixtures/sortie-map.cjs')(page,id);
     const state = await page.evaluate(async () => {
       if (!(await startTraining())) throw Error(document.querySelector('#battle-notice-text').textContent);
       stopBattleLoop();

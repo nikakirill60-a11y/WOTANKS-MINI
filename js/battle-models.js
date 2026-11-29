@@ -246,7 +246,7 @@ const BattleModels = (() => {
           if (data.id !== id) throw Error('Неверный файл модели.');
           if (!cache.has(id)) {
             cache.set(id, build(data));
-            // Keep a full 15×15 match hot, not 428 expanded geometries in a long
+            // Keep a full 15×15 match hot, not the entire expanded catalogue in a long
             // session. Active scenes own their references; eviction never disposes them.
             if (cache.size>32) cache.delete(cache.keys().next().value);
           }

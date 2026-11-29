@@ -64,7 +64,11 @@ def mask_runs(removed):
 
 
 def build(d):
-    model=d['id']; parts={i:components(m) for i,m in enumerate(d['meshes']) if m[0]=='wheels' or (m[0]=='body' and len(m)==3)}
+    model=d['id']
+    if model == 'BOB_SEMPLE':
+        from bob_semple import wheel_fit
+        return wheel_fit()
+    parts={i:components(m) for i,m in enumerate(d['meshes']) if m[0]=='wheels' or (m[0]=='body' and len(m)==3)}
     if d.get('source','').startswith(national_models.ARCHIVE+' / '):
         body, = (groups for i,groups in parts.items() if d['meshes'][i][0]=='body')
         return french_running_gear.fit(d, body, mask_runs, native_counts=national_models.NATIVE, seat=national_models.seat(model))

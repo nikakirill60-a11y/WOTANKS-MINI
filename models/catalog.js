@@ -645,8 +645,15 @@ const SPECIAL_TANKS = Object.freeze([
   source,id,n,nat,tier,cls,file:slug+'.mesh.js',thumbnail:slug+'.webp',hp,alpha,reload,pen,armor,turretArmor,speed,
   ...extra
 })).concat(NATIONAL_TANKS));
-const DB = Object.freeze(Object.fromEntries([...Object.values(BRANCHES).flatMap(b=>b.tanks),...SPECIAL_TANKS].map(t=>[t.id,t])));
-const TRAINING_NATIONS = Object.freeze([...new Set(Object.values(DB).map(t=>t.nat))]);
+// Discovery and ownership are separate: public selectors and bots use the listed fleet.
+const LISTED_TANKS = Object.freeze([...Object.values(BRANCHES).flatMap(b=>b.tanks),...SPECIAL_TANKS]);
+const DB = Object.freeze(Object.fromEntries([
+  ...LISTED_TANKS,
+  specialVehicle({id:'KV13_PT',n:'КВ-13 ПТ',nat:'ussr',source:'collection',tier:7,cls:'td',
+    file:'kv-13-pt.mesh.js',thumbnail:'kv-13-pt.webp',hp:1150,alpha:180,reload:4800,pen:155,armor:120,turretArmor:100,
+    speed:50,s:1,camo:.22,minPitch:-10,maxPitch:20,yawLimits:[0,0]})
+].map(t=>[t.id,t])));
+const TRAINING_NATIONS = Object.freeze([...new Set(LISTED_TANKS.map(t=>t.nat))]);
 const STARTER_TANK = 'MS1';
 const modelKey = id => DB[id].modelId || id;
 const shotDamage = t => t.alpha / (t.salvo || t.mag || 1);

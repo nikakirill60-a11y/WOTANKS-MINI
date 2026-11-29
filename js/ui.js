@@ -335,7 +335,7 @@ function fillTrainNatSelect() {
 
 function fillEnemySelect() {
   const nat = document.getElementById('train-nat-select').value;
-  document.getElementById('enemy-select').replaceChildren(...Object.values(DB).filter(t => t.nat === nat).map(t =>
+  document.getElementById('enemy-select').replaceChildren(...LISTED_TANKS.filter(t => t.nat === nat).map(t =>
     new Option(`${t.n} [${CONFIG.TIER_ROMAN[t.tier]}]`, t.id)));
 }
 

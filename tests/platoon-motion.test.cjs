@@ -5,7 +5,7 @@ const step=1000/60;
 
 // Two independent clocks, tanks and game states; use the shipped packet encoder,
 // decoder, drive physics and draw path. Only transport and the renderer are stubs.
-function machine(seat) {
+function machine(seat, tanks=['KV1','T67']) {
   const env={window:{addEventListener(){}},document:{hidden:false},console:{log(){}},ms:seat?4000:0,
     setInterval:()=>1,clearInterval(){},beginSortie(){},makeRosters:()=>[[],[]],boom(){},updateScoreboard(){},updateVisualEffects(){},
     BattleInput:{running:true,consumeLook(){}},BattleView:{stepPlayer(){},artillery:null},CombatMechanics:{smokeClouds:[],artilleryStrikes:[]},
@@ -15,7 +15,7 @@ function machine(seat) {
   for (const f of ['models/catalog','js/tree-event','js/config','js/battle-space','js/armor-system','js/tank','js/terrain','js/track-contact','js/track-drive','js/platoon-motion','js/platoon-match'])
     vm.runInContext(fs.readFileSync(path.join(root,f+'.js'),'utf8'),ctx,{filename:f});
   const {g,Tank,Match,Playback,bodyTick}=vm.runInContext('const TICK=1000/60; let ticks=0; ({g:GameState,Tank,Match:PlatoonMatch,Playback:PlatoonPlayback,bodyTick:()=>++ticks})',ctx);
-  const members=[{seat:0,tank:'KV1'},{seat:1,tank:'T67'}];
+  const members=tanks.map((tank,seat)=>({seat,tank}));
   g.units=members.map(({seat,tank})=>Object.assign(new Tank(tank,0,0,'player'),{driverSeat:seat,fieldKit:{}}));
   g.player=g.units[seat];g.arena={spec:{seed:100},bounds:{x:5000,y:5000},trees:[]};g.walls=[];
   g.navigation={recon:{teams:[{visited:[-1]}]}};g.gameActive=true;
@@ -70,8 +70,21 @@ test('prediction cannot fell cover, fire, or award points; an outage bounds drif
   assert.deepEqual([p.dead,p.hp,p.x,p.y],[true,0,1000,-200]);assert.equal(w.g.battleKills,0);
 });
 
+test('a fixed mount follows the presented hull between host samples and during a wingman correction',()=>{
+  const fleet=['KV13_PT','KV13_PT'],h=machine(0,fleet),w=machine(1,fleet);
+  const send=angle=>{
+    for(const u of h.g.units) u.tAngle=u.angle=angle;
+    h.bodyTick();w.n.receiveWorld(h.n.snapshot());
+  };
+  send(0);w.env.ms+=step;send(.12);
+  w.n.prediction.present(step/2); // cap on corrected hull yaw, no independent turret drift
+  w.n.playback.cursor=4;w.n.playback.draw(w.g.units,w.g.player,w.env.ms,0,false); // short coast after last packet
+  for(const u of w.g.units){assert.ok(u.angle>0);assert.ok(Math.abs(u.angle-u.tAngle)<1e-8,u.driverSeat);}
+  h.n.stop();w.n.stop();
+});
+
 test('remote movement uses host ticks across the angle seam; late packets cannot extrapolate forever or rewind the buffer',()=>{
-  const {Playback}=machine(1),v=new Playback(),u={};
+  const {Playback,g}=machine(1),v=new Playback(),u=g.units[0];
   const frame=(tick,x,yaw)=>({tick,units:[[x,0,0,yaw,yaw,0,0,0,0,0,100,32,12,'normal',0,.6,0]]});
   const a=frame(10,0,3.11),b=frame(16,3.6,-3.11);v.push(a,0,false);v.push(b,100,false);
   assert.equal(v.push(a,110,false),false);v.cursor=13;v.draw([u],null,150,0,false);

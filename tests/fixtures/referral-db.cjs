@@ -39,6 +39,7 @@ async function database(t,{platoons=false,standings=false,depot=false}={}) {
       await tx.query("select set_config('city_tanks.depot_keeper_id',$1,true)",[keeper]);
       await tx.exec(source('db/depot_orders.sql'));
     });
+    await db.exec(source('db/depot_catalog_02.sql'));
   }
   return {rows,identity,as,rpc,keeper};
 }

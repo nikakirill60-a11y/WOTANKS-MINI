@@ -87,6 +87,7 @@ test('in-game issue to self and another player; mobile, offline pickup, lost rep
   await p.reload();await active(p);await p.locator('#depot-open').click();await d.getByRole('button',{name:'Повторить с тем же номером'}).click();await done();
   assert.equal((await pg.rpc(cadet,inbox)).items.length,1);
   await issue(cadet,'tank','MAUS');await issue(cadet,'tank','GPZ');await issue(cadet,'tank','LOWE');
+  await issue(pg.keeper,'tank','KV13_PT');await p.waitForFunction(()=>GameState.owned.includes('KV13_PT'));
   await issue(pg.keeper,'GOLD',115);assert.equal(await p.locator('#gold-val').innerText(),'115');
   await login(q,'cadet');await q.waitForFunction(()=>GameState.GOLD===270);await synced(q);await hidden(q);
   const fleet=()=>q.evaluate(()=>[GameState.pendingVehicles,GameState.rentalBattles,GameState.modules.GPZ,GameState.owned.filter(x=>x==='GPZ').length,GameState.researched.includes('MAUS')]);

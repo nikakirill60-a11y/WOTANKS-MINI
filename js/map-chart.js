@@ -165,7 +165,7 @@ const MapChart = (() => {
     return l;
   }
   function initPicker() {
-    const select = document.getElementById('map-select'),
+    const select = document.getElementById('atlas-sector'),
       canvas = document.getElementById('map-plan');
     select.replaceChildren(...Object.entries(BattleMaps.specs).map(([id, s]) => new Option(s.name, id)));
     function refresh() {

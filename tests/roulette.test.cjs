@@ -83,7 +83,7 @@ test('907 on a full roster is queued once, also counts as received for a second 
 test('a 907 won in the wheel can be selected and driven into a real offline Atlas training sortie', async t => {
   const {page,click,saved} = await openGame(t,{webgl:true, mobile:true, seed:{GOLD:150}});
   await click('Рулетка'); await pay(page,[0]); await click('В ангар'); await click('Выбрать для боя: Объект 907');
-  await page.selectOption('#map-select','burgstadt');
+  await require('./fixtures/sortie-map.cjs')(page,'burgstadt');
   const deployed=await page.evaluate(async()=>{
     GameState.controlMode='mobile'; if(!await launchBattle(1)) throw Error('No training sortie');
     stopBattleLoop(); const p=GameState.player, state=[p.id,p.hp,GameState.arena.id,BattleView.stats().units,p.modelAsset.sourceTriangles];

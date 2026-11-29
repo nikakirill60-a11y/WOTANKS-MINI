@@ -30,7 +30,7 @@ test('branch 01 uses the ten supplied stat lines and ten distinct playable model
   assert.ok(line.every(id => DB[id].nat==='ussr'));
   assert.equal(new Set(line).size,10);
   assert.deepEqual(line.map(researchParent),[undefined,...line.slice(0,-1)]);
-  assert.equal(new Set(Object.values(DB).map(t=>t.file)).size,427);
+  assert.equal(new Set(Object.values(DB).map(t=>t.file)).size,428);
   assert.equal(DB.IS.file,'is.mesh.js');assert.equal(DB.IS3.file,'is-3.mesh.js');
   for (const spec of Object.values(DB)) for (const key of ['file','thumbnail'])
     assert.ok(fs.statSync(path.join(root,'models',spec[key])).size > 0);
@@ -45,7 +45,7 @@ test('Germany: ten supplied stat lines, chosen primary loadouts, prices and inde
     ['SPIC',880,220,1,6800,175,15,15,58], ['HWK12',1100,240,1,6800,190,15,15,65],
     ['RU251',1350,250,1,5800,210,25,20,72], ['RHMPZW',1650,320,1,7200,235,30,20,75]
   ]);
-  assert.equal(Object.keys(DB).length,428);
+  assert.equal(Object.keys(DB).length,429);
   for(const [i,t] of rows.entries()){
     assert.ok(t.tier===i+1 && t.nat==='germany' && t.cls==='lt');assert.equal(t.xp,soviet[i].xp);
     assert.equal(researchParent(t.id),rows[i-1]?.id);const u=new Tank(t.id,0,0,'enemy');
@@ -55,7 +55,7 @@ test('Germany: ten supplied stat lines, chosen primary loadouts, prices and inde
 
 test('Autoloaders: real independent projectiles, total base damage and full-clip cooldown for both sides',()=>{
   const {Tank,GameState:g,at,resolveHit}=game();
-  for(const [id,n,alpha,reload] of [['PZ-II-J',5,15,4200],['TOLDI1',4,20,4000],['PZII',5,15,4500],['PZIC',8,12,5000],['LUCHS',6,30,7500],['LEOPARD',8,30,9000],['WTE100',4,520,40000],['EMIL1',3,320,22000],['EMIL2',3,400,25000],['KRANVAGN',3,400,22000],['T69',4,240,22000],['T54E1',4,390,30000],['T57HEAVY',4,400,23000]]){
+  for(const [id,n,alpha,reload] of [['BOB_SEMPLE',8,8,3800],['PZ-II-J',5,15,4200],['TOLDI1',4,20,4000],['PZII',5,15,4500],['PZIC',8,12,5000],['LUCHS',6,30,7500],['LEOPARD',8,30,9000],['WTE100',4,520,40000],['EMIL1',3,320,22000],['EMIL2',3,400,25000],['KRANVAGN',3,400,22000],['T69',4,240,22000],['T54E1',4,390,30000],['T57HEAVY',4,400,23000]]){
     for(const team of ['player','enemy']){
       g.bullets=[];const u=new Tank(id,0,0,team),t=new Tank('LTR',200,0,'enemy');
       u.modelAsset={groundY:0,pivot:[0,1,0],gunPivot:[0,.25,.7],muzzle:[0,0,2]};
@@ -207,7 +207,7 @@ test('each vehicle uses its transparent offline WebP and data-only mesh; shared 
     const data=JSON.parse(model.slice('BattleModels.receive('.length,-3));assert.equal(data.id,t.id==='OBJ-263-X'?'OBJ-263':t.id);assert.equal(data.meshes.length,
       ({...assaultGroups,NAT090:4,NAT095:4,NAT103:4,AMD178B:4,HOTCHKISSEBR:4,LYNX6X6:4,EBR90:4,EBR105:4,TAS:2,T55A:3,TL7OLEN:10,GPZ:4,'SU-100M1':4,'SU-101':4,'SU-122-54':4,'OBJ-2684':4,
         'SAU-40':4,'ARL-V39':4,'AMX-AC-46':4,'AMX-AC-48':4,FOCH:4,'FOCH-155':4})[t.id] ?? 5);
-  }assert.equal(icons.size,426);assert.ok(fs.readFileSync(path.join(root,'models',DB.NAT086.thumbnail)).equals(fs.readFileSync(path.join(root,'models',DB.NAT085.thumbnail))));assert.equal(DB['OBJ-263-X'].thumbnail,DB['OBJ-263'].thumbnail);
+  }assert.equal(icons.size,427);assert.ok(fs.readFileSync(path.join(root,'models',DB.NAT086.thumbnail)).equals(fs.readFileSync(path.join(root,'models',DB.NAT085.thumbnail))));assert.equal(DB['OBJ-263-X'].thumbnail,DB['OBJ-263'].thumbnail);
   assert.ok(!fs.readdirSync(path.join(root,'models')).some(f=>f.endsWith('.html')));
 });
 
@@ -494,7 +494,7 @@ test('France: the eight routes share their actual prerequisite records; both sid
 
 test('all clip variants: independent per-round clock, full reload after last round, and faster arcade flight',()=>{
   const {DB,Tank,GameState:g,at}=game();const intervals={
-    130:['PZII','PZ-II-J','NAT001','NAT020'],140:['LEOPARD'],170:['PZIC','LUCHS','NAT021'],300:['ARES-75','ARES-85','ARES-90'],
+    130:['PZII','PZ-II-J','NAT001','NAT020'],140:['LEOPARD'],150:['BOB_SEMPLE'],170:['PZIC','LUCHS','NAT021'],300:['ARES-75','ARES-85','ARES-90'],
     350:['T46','NAT040'],1000:['NAT102'],1500:['NAT103'],2250:['NAT112'],500:['TOLDI1'],2000:['T69','T54E1','T57HEAVY','T71DA','WTE100','AMX-13-75','B-C-12-T','PROJETMURAT','NAT061','NAT062','NAT111'],
     2300:['TL7','TL7OLEN'],2400:['PROJETLOUIS'],2500:['AMX1390','ERAC105','AMX-12-T','AMX-50-100','AMX-50-120','AMX-50-B','NAT070','NAT106','NAT110'],2730:['AMX13105','B-C-25-T-AP','B-C-25-T'],
     2750:['KRANVAGN','NAT074'],3000:['EMIL1','EMIL2'],4000:['KV-4F','KV-4M','KV-90','TET-100','NAT107'],5000:['FOCH-155'],10000:['BC15558']};

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>CITY TANKS 1.5 — Рулетка 907</title>
+  <title>CITY TANKS 1.5.1 — Полевой атлас</title>
   
   <!-- СТИЛИ -->
   <link rel="stylesheet" href="css/styles.css">
@@ -28,7 +28,7 @@
     <a class="entry-season entry-film" href="https://wotanks-mini.vercel.app/CITY-TANKS-1.5-TRAILER.mp4" target="_blank" rel="noopener noreferrer" aria-label="Трейлер 1.5 «Полевой атлас» — 2 минуты 29 секунд, в новой вкладке">Трейлер 1.5 <b>2:29</b></a>
   </header>
   <section class="entry-content">
-    <p class="entry-eyebrow"><i aria-hidden="true"></i> ПОЛЕВОЙ АТЛАС <a class="entry-log" href="UPDATE-1.5.txt" target="_blank" rel="noopener" aria-label="Изменения 1.5, текстовый файл">/ 1.5</a></p>
+    <p class="entry-eyebrow"><i aria-hidden="true"></i> ПОЛЕВОЙ АТЛАС <a class="entry-log" href="UPDATE-1.5.1.txt" target="_blank" rel="noopener" aria-label="Изменения 1.5.1, текстовый файл">/ 1.5.1</a></p>
     <h1 id="entry-title">Северное<br> депо</h1>
     <p class="entry-intro" id="entry-intro">Выберите способ входа в ангар.</p>
     <div class="entry-actions" role="group" aria-label="Вход в игру">
@@ -401,11 +401,14 @@
           <div id="battle-controls">
             <div class="dispatch-heading">3D-БОЙ С БОТАМИ</div>
             <div class="dispatch-map">
-              <label for="map-select">Карта</label> <select id="map-select" aria-describedby="map-size map-detail"></select>
+              <span>Карта боя</span><strong>Случайная · 1 из 10</strong>
             </div>
             <details class="sector-brief" id="sector-atlas"><summary>
               <span class="atlas-cover"><img id="map-vista" alt="" width="768" height="320"><span><small id="map-folio"></small><strong id="map-chapter"></strong></span></span>
               <span class="atlas-index">План сектора <b id="map-size"></b></span></summary>
+              <div class="dispatch-map"><label for="atlas-sector">Лист атласа</label>
+                <select id="atlas-sector" aria-describedby="map-detail"></select></div>
+              <p class="survey-key">Атлас только для просмотра. Карту для выезда выберет игра.</p>
               <div class="atlas-listen"><span id="map-mood" aria-live="polite"></span><button type="button" id="map-listen">Послушать · 4 с</button></div>
               <canvas id="map-plan" role="img" width="360" height="242" aria-label="Схема выбранной карты"></canvas>
               <div class="plan-key"><span>◇ Свои</span><span>◇ Противник</span></div>
@@ -578,6 +581,13 @@
 <section id="battle-notice" role="status" hidden>
   <div><p class="combat-eyebrow">CITY TANKS &nbsp;/&nbsp; БОЕВОЙ ВЫЕЗД</p>
     <h2 id="battle-notice-title"></h2><p id="battle-notice-text"></p>
+    <div id="deploy-roster" hidden>
+      <div class="deploy-columns">
+        <section><h3>Союзники</h3><ul id="deploy-allies"></ul></section>
+        <section><h3>Противники</h3><ul id="deploy-enemies"></ul></section>
+      </div>
+      <button type="button" id="deploy-skip">Пропустить список</button>
+    </div>
     <button class="btn" onclick="backToGarage()">Вернуться в ангар</button>
   </div>
 </section>

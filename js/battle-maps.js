@@ -189,5 +189,7 @@ const BattleMaps = (() => {
     }
     return false;
   }
-  return { specs, create, onPath };
+  const sectorIds = Object.freeze(Object.keys(specs));
+  const randomId = (random = Math.random) => sectorIds[Math.floor(random() * sectorIds.length)];
+  return { specs, create, onPath, randomId };
 })();

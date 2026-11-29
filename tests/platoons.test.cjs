@@ -79,7 +79,9 @@ for (const fallback of [false,true]) test('two registered browsers share a sorti
   const commandTank=fallback?'KV1':'NAT100';
   await a.evaluate(id=>{GameState.owned.push(id);GameState.selected=id;renderCarousel();saveProgress();},commandTank);
   const sector=fallback?'field':'burgstadt';
-  await a.locator('#map-select').selectOption(sector);
+  await require('./fixtures/sortie-map.cjs')(a,sector);
+  // Joining, loading and the live barrier must never roll a separate map on a peer.
+  await b.evaluate(()=>{BattleMaps.randomId=()=>{throw Error('Guest rerolled the shared map');};});
   // Preexisting garage with a fitted rental; check that only a real launch uses it.
   await b.evaluate(()=>{GameState.owned.push('T67');GameState.selected='T67';GameState.rentalBattles.T67=2; GameState.modules.T67=['spall'];saveProgress();renderCarousel();});
   // Both receive the same server result, but their trees and local crate rolls are independent.
@@ -110,6 +112,10 @@ for (const fallback of [false,true]) test('two registered browsers share a sorti
   const active=p=>p.waitForFunction(()=>GameState.gameActive && GameState.platoon?.live);
   try {await Promise.all([active(a),active(b)]);}catch(e){throw Error(e.message+' '+JSON.stringify(await Promise.all([a,b].map(p=>p.locator('#battle-notice-text,#platoon-status').allTextContents()))));}
   await b.waitForFunction(()=>GameState.platoon.lastWorld>=0);
+  for (const [i,p] of [a,b].entries()) {
+    assert.deepEqual(await p.locator('.deploy-columns li').evaluateAll(ns=>ns.map(n=>n.dataset.tankId)),await p.evaluate(()=>GameState.units.map(u=>u.id)));
+    assert.match(await p.locator('#deploy-allies .own-seat').textContent(),i?/friend_2.*вы/:/commander.*вы/);
+  }
   assert.equal(await b.evaluate(()=>!!GameState.platoon.http),fallback);
   const manifest=p=>p.evaluate(()=>({ids:GameState.units.map(u=>u.id),drivers:GameState.units.filter(u=>u.callsign).map(u=>[u.driverSeat,u.callsign,!!u.bot]),
     weather:WeatherEngine.currentWeather,sector:GameState.arena.id,bots:GameState.units.filter(u=>u.bot).length}));
@@ -195,7 +201,7 @@ for (const fallback of [false,true]) test('two registered browsers share a sorti
   assert.equal(await b.evaluate(()=>GameState.totalBattles),1);assert.equal(await a.evaluate(()=>GameState.totalBattles),1);
   const income=await Promise.all([a,b].map((p,i)=>p.evaluate(([xp,gold])=>[GameState.XP-xp, GameState.GOLD-gold, GameState.inventory.ornament||0],balances[i])));
   assert.deepEqual(await Promise.all([a,b].map(p=>p.evaluate(()=>Object.entries(GameState.inventory).filter(([id])=>id.startsWith('national-'))))),[[[fallback?'national-ussr':'national-france',1]],[['national-usa',1]]]);
-  assert.deepEqual(income,[[300,50,0],[880+550*targetTier,55,1]]);
+  assert.deepEqual(income,[[300,100,0],[880+550*targetTier,110,1]]);
   if (!fallback) assert.ok(relay.counts.get('drive')>2 && relay.counts.get('world')>2);
   assert.deepEqual(relay.errors,[]);
   await Promise.all([a,b].map(p=>p.locator('#result-screen button').click()));
@@ -212,7 +218,7 @@ for (const fallback of [false,true]) test('two registered browsers share a sorti
     await a.evaluate(()=>GameState.platoon.seen.set(1,performance.now()-25000));
     await a.waitForFunction(()=>!GameState.gameActive && !document.querySelector('#battle-notice').hidden);
     assert.match(await a.locator('#battle-notice-text').innerText(),/связь|покинул/);assert.equal(await a.evaluate(()=>GameState.totalBattles),1);
-    assert.ok(await a.locator('#result-screen').isHidden());await a.locator('#battle-notice button').click();
+    assert.ok(await a.locator('#result-screen').isHidden());await a.getByRole('button',{name:'Вернуться в ангар'}).click();
     await a.locator('#platoon-open').click();await a.locator('#platoon-create').click();await a.locator('#platoon-code').waitFor();await a.locator('#platoon-back').click();
   }
 });

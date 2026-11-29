@@ -32,14 +32,15 @@ test('shipped audio graph: ten portraits load offline, manual preview, moving tr
     const proto=AudioBufferSourceNode.prototype,start=proto.start;proto.start=function(...args){sounds.push(this);return start.apply(this,args);};
     const pan=AudioContext.prototype.createStereoPanner;AudioContext.prototype.createStereoPanner=function(){const p=pan.call(this);pans.push(p);return p;};
   });
-  for(const id of ids){await page.selectOption('#map-select',id);assert.deepEqual(await page.locator('#map-vista').evaluate(async img=>{await img.decode();return [img.getAttribute('src'),img.naturalWidth,img.naturalHeight];}),['assets/sectors/'+id+'.webp',768,320]);}
-  await page.locator('#sector-atlas summary').click();await page.locator('#map-listen').click();
+  await page.locator('#sector-atlas summary').click();
+  for(const id of ids){await page.selectOption('#atlas-sector',id);assert.deepEqual(await page.locator('#map-vista').evaluate(async img=>{await img.decode();return [img.getAttribute('src'),img.naturalWidth,img.naturalHeight];}),['assets/sectors/'+id+'.webp',768,320]);}
+  await page.locator('#map-listen').click();
   await page.waitForFunction(()=>AudioSystem.context?.state==='running'&&sounds.length===1);
   assert.equal(await page.locator('#map-listen').getAttribute('aria-pressed'),'true');
   const off=()=>page.waitForFunction(()=>document.querySelector('#map-listen').getAttribute('aria-pressed')==='false');
   await off(); // natural end, without a second click
   await page.locator('#map-listen').click();await page.locator('#map-listen').click();await off();
-  await page.locator('#map-listen').click();await page.selectOption('#map-select','port');await off();
+  await page.locator('#map-listen').click();await page.selectOption('#atlas-sector','port');await off();
   assert.ok(await page.locator('#map-sights li').evaluateAll(ls=>ls.length===3 && ls.every(li=>/^[A-G][1-5]$/.test(li.dataset.grid))));
   assert.ok(await page.evaluate(async()=>{GameState.controlMode='mobile';return startTraining();}));
   assert.deepEqual(await page.evaluate(()=>sounds.filter(s=>s.loop).map(s=>s.buffer.numberOfChannels)),[1,1,1,2]);

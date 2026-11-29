@@ -140,3 +140,16 @@ body[data-battle-input="waiting"] #game { cursor:pointer; }body.rest-mouse #game
 .mobile-mode #calibrate-btn kbd { display:none; }
 .mobile-mode #calibration-info summary { width:100%; padding:4px; border-radius:2px; text-align:center; background:#192720df; }
 .mobile-mode #calibration-stats { position:fixed; right:12px; bottom:180px; width:min(218px,64vw); padding:7px 9px; background:#14221bf5; border:1px solid #9c966f; border-radius:3px; }
+
+/* Pre-battle sheet. Only the columns scroll, including on short landscape phones. */
+#battle-notice:has(#deploy-roster:not([hidden])) > div { width:min(100%,740px); padding:clamp(8px,2vh,20px); }
+#battle-notice:has(#deploy-roster:not([hidden])) #battle-notice-text { margin:0 0 6px; }
+.deploy-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; text-align:left; }
+.deploy-columns section { min-width:0; background:#17221c; padding:4px 7px; border-top:2px solid #8ed2b9; }
+.deploy-columns section+section { border-color:#ef9f80; }
+.deploy-columns h3 { color:#a5dcc7; font-size:14px; margin:2px 0; }.deploy-columns section+section h3 { color:#f4b29a; }
+.deploy-columns ul { list-style:none; padding:0; margin:0; max-height:clamp(68px,calc(100dvh - 220px),58vh); overflow:auto; }
+.deploy-columns li { display:flex; align-items:center; gap:5px; min-height:24px; border-top:1px solid #516251; font-size:12px; overflow-wrap:anywhere; }
+.deploy-columns .vehicle-thumb { flex:none; width:36px; height:22px; }
+.deploy-columns .own-seat { color:#ffe4a3; font-weight:bold; }
+#deploy-skip { margin:6px; }

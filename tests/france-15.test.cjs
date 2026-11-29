@@ -47,7 +47,7 @@ test('local 1.5: all 20 depot models deploy and fire, the black tyres keep movin
   const ids=additions.map(r=>r[0]);const {page,click}=await openGame(t,{webgl:true,seed:{owned:ids,selected:ids[0]}});
   await page.context().setOffline(true);
   assert.match(await page.title(),/CITY TANKS 1\.5\b/);
-  assert.equal(await page.locator('.entry-log').getAttribute('href'),'UPDATE-1.5.txt');
+  assert.equal(await page.locator('.entry-log').getAttribute('href'),'UPDATE-1.5.1.txt');
   await page.evaluate(()=>{
     const update=RoadWheels.prototype.follow;window.rigs15=new WeakMap();
     RoadWheels.prototype.follow=function(u,far){rigs15.set(u,this);return update.call(this,u,far);};

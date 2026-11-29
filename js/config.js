@@ -18,11 +18,12 @@ const CONFIG = {
     japan: 'Япония',
     china: 'Китай',
     france: 'Франция',
-    sweden: 'Швеция', hungary: 'Венгрия', finland: 'Финляндия'
+    sweden: 'Швеция', hungary: 'Венгрия', finland: 'Финляндия', 'new-zealand': 'Новая Зеландия'
   },
   TANK_CLASSES: { lt: 'ЛТ', mt: 'СТ', ht: 'ТТ', td: 'ПТ', spg: 'САУ' },
   SPG_ROUND: { name: 'ОФ', sMul: 1, dMul: 1, penMul: 1, color: '#ffd48b' },
   PROMOCODES: {
+    "BOB": { vehicle: "BOB_SEMPLE" },
     "ARTA": { vehicle: "GPZ", rentalBattles: 4 },
     "25_ZAR": { vehicle: "GPZ", rentalBattles: 6 },
     "15_ZAR": { gold: 500, xp: 2500 },

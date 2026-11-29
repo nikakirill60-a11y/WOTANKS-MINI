@@ -243,11 +243,11 @@ test('separate rosters: every player model and size, all research nations, premi
           assert.equal(new Set(seats).size,Math.min(seats.length,available.size));
         }
         assert.ok(team.every(id => Math.abs(DB[id].tier - player.tier) <= 1));
-        // With a non-research player (the Finnish Advent BT-42), only six of
-        // seven places remain in a 7×7. Every seat still represents a different nation.
-        const seats = size - Number(side === 0 && !PLAYABLE_NATIONS.includes(player.nat));
-        const represented = new Set(team.map(id => DB[id].nat).filter(n => PLAYABLE_NATIONS.includes(n)));
-        assert.equal(represented.size, Math.min(seats, PLAYABLE_NATIONS.length));
+        // The new collector can represent New Zealand in an I/I–II match;
+        // the Finnish Advent tank is still a human-only seat. Keep the existing
+        // coverage of at least seven different nations when the deal permits.
+        const represented = new Set(team.map(id => DB[id].nat));
+        assert.ok(represented.size >= Math.min(size, PLAYABLE_NATIONS.length));
       }
       if (pool.some(t=>band.has(t.tier) && !allies.includes(t.id)))
         assert.ok(enemies.some(id => !allies.includes(id)), player.id+' '+size+' distinct sets with a reserve');

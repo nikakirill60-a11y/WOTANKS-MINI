@@ -308,7 +308,8 @@ function activatePromo() {
         ? `${name} ожидает слота в инвентаре. Освободите место в ангаре.`
         : `${name} добавлена в ангар.`);
       const term = HangarSlots.rentalTerm(id);
-      if (term) items.push(`Аренда на ${term}. Каждый выезд на этой машине, включая тренировку, расходует один бой.`);
+      if (!term) items.push('Машина получена навсегда.');
+      else items.push(`Аренда на ${term}. Каждый выезд на этой машине, включая тренировку, расходует один бой.`);
     }
   }
   if (reward.gold) { GameState.GOLD += reward.gold; items.push(reward.gold + 'G'); }

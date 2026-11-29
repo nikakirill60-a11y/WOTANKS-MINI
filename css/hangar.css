@@ -50,7 +50,7 @@
 #bay-meta, #dispatch-meta { font-size: 12px; line-height: 1.5; color: #c1c9bd; }
 .bay-plate { position: absolute; top: 16px; right: 15px; display: flex; align-items: center; gap: 5px; padding: 5px 7px; color: #c5cebc; background: #162016a1; border: 1px solid #acb79a42; font: 9px var(--bay-mono); letter-spacing: .1em; pointer-events: none; }
 
-.dispatch-map label { color: var(--bay-muted); font: 11px var(--bay-mono); }
+.dispatch-map label, .dispatch-map > span { color: var(--bay-muted); font: 11px var(--bay-mono); }
 .dispatch-map select { font: 600 13px 'Segoe UI', Arial, sans-serif; background: #262f27; color: var(--bay-ink); border: 1px solid #495444; border-radius: 3px; padding: 5px 8px; }
 
 .bay-dispatch { padding: clamp(15px, 1.5vw, 25px); display: flex; flex-direction: column; background: linear-gradient(165deg,#2a332c,#19201b 70%); }

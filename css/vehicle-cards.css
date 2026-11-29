@@ -4,6 +4,7 @@
 [data-card-nation="canada"]         { --card-flag:url('../assets/flags/canada.webp'); }
 [data-card-nation="china"]          { --card-flag:url('../assets/flags/china.webp'); }
 [data-card-nation="czechoslovakia"] { --card-flag:url('../assets/flags/czechoslovakia.webp'); }
+[data-card-nation="new-zealand"]    { --card-flag:url('../assets/flags/new-zealand.webp'); }
 [data-card-nation="finland"]        { --card-flag:url('../assets/flags/finland.webp'); }
 [data-card-nation="france"]         { --card-flag:url('../assets/flags/france.webp'); }
 [data-card-nation="german-empire"]  { --card-flag:url('../assets/flags/german-empire.webp'); }

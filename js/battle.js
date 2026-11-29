@@ -34,9 +34,38 @@ function getAllBonuses(tankId) {
 // starts simulation, spends a booster or runs the end-of-match reward hooks.
 let battleLaunch = null;
 function battleNotice(title, text) {
+  document.getElementById('deploy-roster').hidden = true;
   document.getElementById('battle-notice-title').textContent = title;
   document.getElementById('battle-notice-text').textContent = text;
   document.getElementById('battle-notice').hidden = false;
+}
+// The loading sheet uses the very same deal as the formation, even on a
+// platoon guest. Allow a moment to read a cached load, or skip just the sheet.
+function showDeploymentRoster(arena, teams, net, signal) {
+  const el = id => document.getElementById(id);
+  battleNotice(arena.spec.name, `Сектор ${arena.spec.sector} · ${teams[0].length} × ${teams[1].length} · Готовим выезд…`);
+  for (const [side, ids] of teams.entries()) {
+    const list = el(side ? 'deploy-enemies' : 'deploy-allies');
+    list.replaceChildren(...ids.map((id, i) => {
+      const vehicle = DB[id], row = document.createElement('li'), label = document.createElement('span');
+      const me = !side && i === (net?.me ?? 0), nick = !side && (net?.drivers.get(i)?.nick || (me && Accounts.callsign));
+      row.dataset.tankId = id;
+      row.classList.toggle('own-seat', me);
+      label.textContent = `${CONFIG.TIER_ROMAN[vehicle.tier]} · ${vehicle.n}${nick ? ' · '+nick : ''}${me ? ' · вы' : ''}`;
+      row.append(vehicleThumbnail(vehicle), label);
+      return row;
+    }));
+  }
+  el('deploy-roster').hidden = false;
+  const skip = el('deploy-skip'); skip.hidden = false;
+  return new Promise(resolve => {
+    const done = () => {
+      clearTimeout(timer); signal.removeEventListener('abort', done);
+      skip.removeEventListener('click', done); skip.hidden = true; resolve();
+    };
+    const timer = setTimeout(done, teams[0].length === 1 ? 1800 : 4000);
+    skip.addEventListener('click', done, {once:true}); signal.addEventListener('abort', done, {once:true});
+  });
 }
 function battleFailed(message) {
   backToGarage();
@@ -86,7 +115,7 @@ function makeRosters(playerId, size, random = Math.random, seats = [playerId]) {
     for (let i=0; i<size; i++) if (!team[i]) {
       const want = lowLeft === left || (lowLeft > 0 && random()*left < lowLeft) ? low : high;
       // Independent sides, equal tier counts. Use each distinct model before
-      // repeats (only seven tier-Is exist); among them prefer unrepresented nations.
+      // repeats; among them prefer unrepresented nations.
       let best = Infinity, choices = [];
       for (const t of pool) if (t.tier === want) {
         const score = (size+1)*count(models,t.id) + count(nations,t.nat);
@@ -100,9 +129,9 @@ function makeRosters(playerId, size, random = Math.random, seats = [playerId]) {
   const allies = deal(seats), enemies = deal([]);
   if (enemies.every(id => allies.includes(id))) {
     // Avoid mirrored lists when a reserve exists, without widening the match,
-    // changing the tier split or losing a represented nation.
+    // changing the tier split or reducing the number of represented nations.
     for (const t of pool) if (!allies.includes(t.id)) {
-      const i = enemies.findIndex(id => DB[id].tier === t.tier && (DB[id].nat === t.nat ||
+      const i = enemies.findIndex(id => DB[id].tier === t.tier && (DB[id].nat === t.nat || !enemies.some(other => DB[other].nat === t.nat) ||
         enemies.filter(other => DB[other].nat === DB[id].nat).length > 1));
       if (i >= 0) { enemies[i] = t.id; break; }
     }
@@ -121,12 +150,13 @@ async function launchBattle(teamSize, net = null) {
     );
     const g = GameState,
       training = teamSize === 1;
-    const map = net?.room.map || document.getElementById('map-select').value;
+    const map = net ? net.room.map : BattleMaps.randomId();
     const arena = BattleMaps.create(map),
       navigation = new BattleNavigation(arena);
     const playerId = net ? net.drivers.get(net.me).tank : g.selected;
     if (!g.owned.includes(playerId)) throw Error('Машина больше не в ангаре.');
     const teams = net ? net.teams : training ? [[playerId], [document.getElementById('enemy-select').value]] : makeRosters(playerId, teamSize);
+    const briefing = showDeploymentRoster(arena, teams, net, ticket.signal);
     const formation = battleFormation(arena, navigation, teams, net?.drivers);
     // Load only unique meshes, four at a time even with two different 15-vehicle teams.
     const assets = new Map(),
@@ -137,6 +167,7 @@ async function launchBattle(teamSize, net = null) {
         ids.slice(i, i + 4).map(async (id) => assets.set(id, await BattleModels.load(id, ticket.signal)))
       );
     }
+    await briefing;
     if (ticket.signal.aborted) return false;
     g.training = training;
     g.battleDmg = g.battleKills = g.battleKillXP = 0;
@@ -263,7 +294,7 @@ function endBattle(won) {
   // The per-kill tier award isn't multiplied by the consumable XP booster. It is
   // battle XP, though: settle it once, with the tree bonus, for solo and platoon alike.
   xpReward = Math.floor(xpReward * xpMul) + GameState.battleKillXP;
-  let goldReward = Math.floor((won ? 50 : 10) * goldMul);
+  let goldReward = Math.floor((won ? 100 : 10) * goldMul);
   const tree = TreeEvent.settle(GameState, { silver, xp:xpReward, gold:goldReward });
   const nationalBox = nationalVictoryBox(GameState, won);
   silver += tree.extra.silver; xpReward += tree.extra.xp; goldReward += tree.extra.gold;

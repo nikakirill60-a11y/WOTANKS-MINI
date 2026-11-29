@@ -212,3 +212,29 @@ test('Sturmtiger family: symmetric fitted road wheels sit inside both complete b
     if(id==='BAER' || id==='STURMTIGER')assert.equal(new Set(right.map(p=>p[0])).size,2,'interleaved wheel rows');
   }
 });
+
+// A pair of overlapping AABBs is not a gun mount (the real exports include
+// hollow openings). Check contact between the actual triangles in the pitch pose.
+test('barrels physically meet their mount through pitch and recoil, including open turrets, a casemate and Bob', () => {
+  const T=require('node:vm').runInNewContext(fs.readFileSync(path.join(root,'vendor/three-r180.min.js'),'utf8')+';THREE',{AbortController});
+  const faces=(d,kind)=>{const {verts,faces}=mesh(d,kind), v=verts.map(p=>new T.Vector3(...p).multiplyScalar(.001));return faces.map(f=>f.map(i=>v[i]));};
+  const box=tri=>new T.Box3().setFromPoints(tri), pt=new T.Vector3(), ray=new T.Raycaster().ray;
+  const cuts=(from,to)=>from.some((a,i)=>{
+    ray.origin.copy(a);ray.direction.subVectors(from[(i+1)%3],a);const len=ray.direction.length();if(!len)return false;
+    ray.direction.divideScalar(len);
+    return ray.intersectTriangle(...to,false,pt) && pt.distanceTo(a)<=len+1e-7;
+  });
+  for(const slug of ['national-012','national-034','national-049','national-063','national-068','national-085','national-086','national-088','national-107','toldi-i','tet-100','bob-semple']) {
+    const d=read(slug), fixed=d.id==='NAT068', axis=new T.Vector3(1,0,0), up=new T.Vector3(0,1,0);
+    const pivot=new T.Vector3(...d.pivot), joint=new T.Vector3(...d.gunPivot);
+    const parent=faces(d,fixed?'body':'turret').map(tri=>[tri,box(tri)]), gun=faces(d,'gun');
+    for(const deg of [-10,0,15,20])for(const slide of [0,.12])for(const yaw of fixed?[-10,10]:[0]) {
+      const posed=gun.map(t=>t.map(v=>{
+        const p=v.clone();p.z-=slide;p.applyAxisAngle(axis,-deg*Math.PI/180).add(joint);
+        return fixed?p.applyAxisAngle(up,yaw*Math.PI/180).add(pivot):p;
+      }));
+      const bounds=box(posed.flat()), candidates=parent.filter(([,b])=>b.intersectsBox(bounds));
+      assert.ok(posed.some(t=>{const b=box(t);return candidates.some(([u,c])=>b.intersectsBox(c) && (cuts(t,u)||cuts(u,t)));}),`${slug} detached at ${deg}°, yaw ${yaw}°, recoil ${slide}`);
+    }
+  }
+});

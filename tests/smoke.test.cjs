@@ -42,7 +42,7 @@ const retiredFields = ['vaults','rankedRating','worldBossHp','claimedMail','clan
   'collectionBonusesClaimed','battlePass','camos','equippedCamo','crew','blueprints','newsLastSeenId','achievements','dailyQuests'];
 const checkClean = data => { for (const key of retiredFields) assert.ok(!(key in data),key); };
 const national = require('./fixtures/national.cjs');
-const meshCounts = {...Object.fromEntries(national.active.map(t=>[t.id,t.triangles])),'PZ-II-J':4155,T67:4437,
+const meshCounts = {BOB_SEMPLE:19848,...Object.fromEntries(national.active.map(t=>[t.id,t.triangles])),'PZ-II-J':4155,T67:4437,
   ...Object.fromEntries(artilleryPack.flatMap(p=>p.rows.map(r=>[r[0],r[9]]))),
   ...Object.fromEntries([...e3,...e4,...ares,...assault].map(row=>[row[0],row.at(-1)])),
   ...Object.fromEntries(require('./fixtures/france.cjs').unique.map(row=>[row[0],row.at(-1)])),
@@ -425,7 +425,7 @@ test('reference PC controls: relative orbit, independent hull, held turret, opti
   await lockedButton(page,true);await page.waitForFunction(()=>GameState.battleDmg>0,null,{timeout:30000});
   await page.locator('#result-screen.show').waitFor({timeout:30000});await lockedButton(page,false);assert.equal(await page.evaluate(()=>document.pointerLockElement),null);
   assert.equal(await page.locator('#result-title').innerText(),'ПОБЕДА!');assert.match(await page.locator('#result-stats').innerText(),/Фрагов: 1/);await click('В АНГАР');
-  const progress=await saved(page);assert.equal(progress.totalBattles,1);assert.equal(progress.GOLD,50);assert.equal(progress.lifetimeWins,1);assert.equal(progress.lifetimeKills,1);assert.ok(progress.XP>500);checkClean(progress);
+  const progress=await saved(page);assert.equal(progress.totalBattles,1);assert.equal(progress.GOLD,100);assert.equal(progress.lifetimeWins,1);assert.equal(progress.lifetimeKills,1);assert.ok(progress.XP>500);checkClean(progress);
   assert.ok(!('units' in progress||'player' in progress));assert.equal(await page.evaluate(()=>BattleView.stats()),null);await page.reload();assert.equal((await saved(page)).GOLD,progress.GOLD);
 });
 
@@ -434,7 +434,7 @@ test('offline team modes use the shared 3D asset; touch driving/firing, replay a
   assert.ok(await page.locator('#save-status.warning').isVisible());
   const touch=await page.context().newCDPSession(page);
   for(const [name,type,count,map] of [['7×7','pc',14,'city'],['В БОЙ 15×15','mobile',30,'desert']]){
-    await page.locator('#map-select').selectOption(map);await click(name);await chooseControls(page,type);await ready(page);
+    await require('./fixtures/sortie-map.cjs')(page,map);await click(name);await chooseControls(page,type);await ready(page);
     const units=await page.evaluate(()=>{
       const tiers=new Set(GameState.units.map(u=>u.tier)), own=GameState.player.tier;
       const pool=Object.values(DB).filter(t=>tiers.has(t.tier) && (!t.source || ['collection','premium'].includes(t.source))).map(t=>t.id);
@@ -596,7 +596,7 @@ test('the new VII and VIII use their own meshes as player and opponent in a 3D b
 
 test('all ten selected plans become playable WebGL arenas with exploration, contact and damage in 7×7, 10×10 and 15×15',async t=>{
   const {page,click}=await offlineGame(t,{webgl:true,seed:{[saveKey]:JSON.stringify({owned:['MS1','LTR','IS3','RHMPZW','T1C','M3LEE','M48PATTON','OBJ140','WTE100','E100','MAUS','T100LT','MT25','E75','TIGERII'],selected:'MS1'})}});
-  const ids=await page.locator('#map-select option').evaluateAll(options=>options.map(o=>o.value));
+  const ids=await page.locator('#atlas-sector option').evaluateAll(options=>options.map(o=>o.value));
   assert.deepEqual(ids,['city','field','desert','port','quarry','frost','burgstadt','cape','sawmill','airfield']);
   const plans=new Set();
   for(const size of [7,10,15]) {
@@ -605,7 +605,8 @@ test('all ten selected plans become playable WebGL arenas with exploration, cont
         size===10?['ИС-3','Объект 140','Rhm. Panzerwagen','M3 Lee','Waffenträger auf E 100','M48 Patton'][i%6]:
         ['E 100','Т-100 ЛТ','Maus','E 75','МТ-25','Tiger II'][i%6];
       await click('Выбрать для боя: '+playerName);
-      await page.locator('#map-select').selectOption(id);
+      await page.locator('#atlas-sector').evaluate((s,id)=>{s.value=id;s.dispatchEvent(new Event('change'));},id);
+      await require('./fixtures/sortie-map.cjs')(page,id);
       await click(size===15?'В БОЙ 15×15':size+'×'+size);
       const info=await page.evaluate(async ({id,size})=>{
         const spec=BattleMaps.specs[id],plan=document.querySelector('#map-plan').toDataURL();
@@ -652,7 +653,7 @@ test('all ten selected plans become playable WebGL arenas with exploration, cont
         return info;
       },{id,size});
       const label=id+' '+size+'×'+size;
-      assert.equal(info.player,playerName);assert.deepEqual(info.nations.sort(),['france','germany','hungary','japan','sweden','usa','ussr']);assert.ok(info.different && info.inBand && info.onBase,label+' different rosters, matched range and SPG base duty');
+      assert.equal(info.player,playerName);assert.ok(info.nations.length>=7 && info.nations.every(n=>['france','germany','hungary','japan','sweden','usa','ussr','new-zealand'].includes(n)));assert.ok(info.different && info.inBand && info.onBase,label+' different rosters, matched range and SPG base duty');
       assert.equal(info.id,id);assert.ok(info.sizeOK && info.hudOK,label);plans.add(info.plan);
       assert.ok(info.mesh.triangles>1000 && info.mesh.units===size*2,label+' scene');
       assert.deepEqual(info.initialScore,[size,size],label+' initial HUD counts the actual line-ups');
@@ -851,7 +852,7 @@ test('added vehicles in a real 3D sortie: Object 140 hits Borsig, casemate stops
 
 test('on a real slope the rendered track bed, offset gun, sight ray and live hit use the same pose',async t=>{
   const {page,click}=await offlineGame(t,{webgl:true,seed:{[saveKey]:JSON.stringify({owned:['MS1','M3LEE'],selected:'M3LEE'})}});
-  await page.locator('#map-select').selectOption('field');await click('ТРЕНИРОВКА');await click('НАЧАТЬ');await chooseControls(page,'mobile');await ready(page);
+  await require('./fixtures/sortie-map.cjs')(page,'field');await click('ТРЕНИРОВКА');await click('НАЧАТЬ');await chooseControls(page,'mobile');await ready(page);
   const result=await page.evaluate(()=>{
     stopBattleLoop();const g=GameState,p=g.player,target=g.units[1],a=g.arena,f=a.ground,nav=g.navigation;
     // Place the fixture on a slope of the shipped map, not an artificial renderer-only tilt.

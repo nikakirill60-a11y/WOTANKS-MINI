@@ -625,6 +625,7 @@ const NATIONAL_TANKS = Object.freeze([
 // The category determines the garage label and resale currency, not the contents of a seasonal box.
 const SPECIAL_TANKS = Object.freeze([
   // source, ID, name, nation, tier, class, slug, HP, full load, reload ms, pen, hull, turret, km/h, model limits
+  ['collection','BOB_SEMPLE','Bob Semple "Tank"','new-zealand',1,'lt','bob-semple',150,64,3800,30,13,13,18,{weapon:'machinegun',mag:8,clipMs:150,minPitch:-10,maxPitch:20}],
   ['collection','PZ-II-J','Pz.Kpfw. II Ausf. J','germany',3,'lt','pz-ii-j',290,75,4200,46,80,80,31,{mag:5,clipMs:130,minPitch:-20,maxPitch:10}],
   ['collection','T67','T67','usa',5,'td','t67',440,115,2800,128,13,25,67,{minPitch:-20,maxPitch:10}],
   ['collection','GPZ','G.Pz. Mk. VI (e)','germany',2,'spg','gpz-mk-vi-e',125,220,14500,35,22,null,50,{s:.70,vr:270,camo:.29,yawLimits:[-5,5],minPitch:-3,maxPitch:42}],

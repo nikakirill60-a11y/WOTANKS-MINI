@@ -92,6 +92,7 @@ test('failed initial cloud read never initializes a fresh save; offline outbox s
   await logout(page);assert.deepEqual(await saved(),guest);assert.deepEqual(api.forbidden,[]);
 });
 
+const editable = ({lifetimeWins,...garage}) => garage; // ranked wins are not in a cloud draft
 // Reopen an actual tab-scoped outbox, as on a phone after refreshing the game.
 async function phoneConflict(t) {
   const api=service(),uid=randomUUID(),nick='phone_pilot',email=nick+'@players.citytanks.invalid',password='fixture phone pass';
@@ -120,11 +121,11 @@ test('mobile save conflict: review and cancel are read-only; explicit local-wins
   const pending=page.waitForEvent('download');await click('Скачать облачную копию');const file=await pending;
   assert.equal(file.suggestedFilename(),'city-tanks-cloud-r8.json');assert.deepEqual(JSON.parse(await require('node:fs/promises').readFile(await file.path(),'utf8')),cloud.progress);
   await click('Отмена');assert.ok(await page.locator('#cloud-confirm').isHidden());assert.equal(api.writes,0);
-  await page.reload();await active(page);assert.deepEqual((await outbox()).data,local);assert.equal(await ready(),false);
+  await page.reload();await active(page);assert.deepEqual((await outbox()).data,editable(local));assert.equal(await ready(),false);
   await compare(); // A different tab saves a distinct outbox; confirming this tab must never delete it.
   const other=await page.evaluate(k=>{const raw=JSON.stringify({rev:4,at:2,data:{owned:['T46'],selected:'T46',GOLD:11}});localStorage.setItem(k+':other',raw);return raw;},key);
   await page.locator('#cloud-confirm').evaluate(b=>{b.click();b.click();});await synced(page);
-  assert.equal(api.writes,1);assert.deepEqual(api.rows.get(uid),{revision:9,progress:local});
+  assert.equal(api.writes,1);assert.deepEqual(api.rows.get(uid),{revision:9,progress:editable(local)});
   assert.equal(await outbox(),null);assert.equal(await page.evaluate(k=>localStorage.getItem(k+':other'),key),other);
   assert.deepEqual(await page.evaluate(()=>JSON.parse(progressSnapshot())),local);assert.equal(await ready(),true);
   assert.ok(await page.locator('#cloud-keep').isHidden());assert.deepEqual(await saved(),guest);assert.deepEqual(api.forbidden,[]);
@@ -134,7 +135,7 @@ test('a failed read, offline confirm or revision race cannot clear the conflict 
   const {api,uid,cloud,page,click,saved,guest,local,outbox,compare,ready}=await phoneConflict(t);
   const notice=regex=>page.locator('#account-message').filter({hasText:regex}).waitFor();
   const untouched=async row=>{
-    assert.deepEqual(api.rows.get(uid),row);assert.equal(api.writes,0);assert.deepEqual((await outbox()).data,local);
+    assert.deepEqual(api.rows.get(uid),row);assert.equal(api.writes,0);assert.deepEqual((await outbox()).data,editable(local));
     assert.deepEqual(await page.evaluate(()=>JSON.parse(progressSnapshot())),local);assert.ok(await page.locator('#cloud-confirm').isHidden());assert.equal(await ready(),false);
   };
   api.failRead=true;await click('Сохранить этот ангар в облаке');await notice(/Не удалось прочитать/);await untouched(cloud);api.failRead=false;
@@ -145,8 +146,8 @@ test('a failed read, offline confirm or revision race cannot clear the conflict 
   await page.evaluate(()=>{GameState.XP++;saveProgress();});await click('Подтвердить замену');await notice(/устройстве изменился/);
   assert.deepEqual(api.rows.get(uid),newer);assert.equal(api.writes,0);assert.equal(await ready(),false);
   await compare();await click('Подтвердить замену');await synced(page);assert.equal(api.writes,1);
-  assert.deepEqual(api.rows.get(uid),{revision:10,progress:{...local,XP:local.XP+1}});assert.equal(await ready(),true);
-  await page.reload();await active(page);await synced(page);assert.deepEqual(await page.evaluate(()=>JSON.parse(progressSnapshot())),api.rows.get(uid).progress);
+  assert.deepEqual(api.rows.get(uid),{revision:10,progress:{...editable(local),XP:local.XP+1}});assert.equal(await ready(),true);
+  await page.reload();await active(page);await synced(page);assert.deepEqual(await page.evaluate(()=>JSON.parse(progressSnapshot())),{...api.rows.get(uid).progress,lifetimeWins:0});
   assert.deepEqual(await saved(),guest);assert.deepEqual(api.forbidden,[]);
 });
 
@@ -162,7 +163,7 @@ test('a missing cloud row is insert-only, and edits during the confirmed write s
     await Promise.all([page.waitForRequest(isInsert),click('Подтвердить замену')]);
     await page.evaluate(()=>{GameState.SILVER+=25;saveProgress();});assert.equal((await outbox()).data.SILVER,local.SILVER+25);
   }finally{release();}
-  await synced(page);assert.equal(api.writes,2);assert.deepEqual(api.rows.get(uid),{revision:2,progress:{...local,SILVER:local.SILVER+25}});
+  await synced(page);assert.equal(api.writes,2);assert.deepEqual(api.rows.get(uid),{revision:2,progress:{...editable(local),SILVER:local.SILVER+25}});
   assert.equal(await outbox(),null);assert.equal(await ready(),true);assert.deepEqual(api.forbidden,[]);
 });
 

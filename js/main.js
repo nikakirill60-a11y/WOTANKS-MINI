@@ -184,6 +184,7 @@ function update() {
   updateBullets();
   CombatMechanics.update(TICK / 1000);
   updateVisualEffects();
+  soloRank?.observe(g.units);
   const enemies = g.units.some((u) => u.team === 'enemy' && !u.dead);
   if (g.platoon) {
     if (!enemies || !g.units.some(u=>u.driverSeat != null && !u.dead)) g.platoon.finish(!enemies);

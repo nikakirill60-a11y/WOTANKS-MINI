@@ -40,15 +40,25 @@ const Accounts = (() => {
     if (!r.ok) throw Object.assign(Error('rest'),{status:r.status});
     return r.json();
   }
+  // Compare/replace only client-owned fields. A result, including one on another device,
+  // may advance confirmed_wins without advancing the garage revision.
+  function cloudSnapshot(data=GameState) {
+    return JSON.stringify(Object.fromEntries(progressFields.filter(k=>k!=='lifetimeWins').map(k=>[k,data[k]])));
+  }
+  function acceptWins(p,n) {
+    if(p===player && Number.isSafeInteger(n) && n>=0) GameState.lifetimeWins=p.wins=Math.max(p.wins,n);
+  }
   async function readRemote(p) {
-    const rows = await rest(p,`${table}?player_id=eq.${encodeURIComponent(p.id)}&select=revision,progress`);
+    const rows = await rest(p,`${table}?player_id=eq.${encodeURIComponent(p.id)}&select=revision,progress,confirmed_wins`);
     if (!Array.isArray(rows) || rows.length > 1) throw Error('save format');
     if (!rows.length) return {rev:0, data:initialProgress()};
     if (!Number.isSafeInteger(rows[0].revision) || rows[0].revision < 1) throw Error('save format');
     const raw=rows[0].progress;
     const migrate=!Array.isArray(raw.researched) || Object.hasOwn(raw,'charges') ||
       raw.inventory?.supply !== undefined || raw.inventory?.waffentrager !== undefined;
-    return {rev:rows[0].revision, data:decodeProgress(raw), raw, migrate};
+    const data=decodeProgress(raw), wins=rows[0].confirmed_wins;
+    data.lifetimeWins=Number.isSafeInteger(wins) && wins>=0 ? wins : 0;
+    return {rev:rows[0].revision, data, raw, migrate};
   }
   async function readClock(p) {
     const ms = Date.parse(await rest(p,'rpc/city_tanks_clock_v1','POST',{}));
@@ -101,7 +111,7 @@ const Accounts = (() => {
   }
   function capture() {
     const p = player; if (!p) return;
-    const snapshot = progressSnapshot();
+    const snapshot = cloudSnapshot();
     if (snapshot !== p.snapshot) {
       p.snapshot = snapshot;
       if (snapshot !== p.ack || p.writing || p.conflict) cache(p); else clearDraft(p);
@@ -117,8 +127,9 @@ const Accounts = (() => {
   async function writeNext(p, expected, snapshot) {
     const revision = expected + 1, progress = JSON.parse(snapshot);
     try {
-      const rows = expected === 0 ? await rest(p,table+'?select=revision','POST',{player_id:p.id,revision,progress}) :
-        await rest(p,`${table}?player_id=eq.${p.id}&revision=eq.${expected}&select=revision`,'PATCH',{revision,progress});
+      const rows = expected === 0 ? await rest(p,table+'?select=revision,confirmed_wins','POST',{player_id:p.id,revision,progress}) :
+        await rest(p,`${table}?player_id=eq.${p.id}&revision=eq.${expected}&select=revision,confirmed_wins`,'PATCH',{revision,progress});
+      if (rows?.length === 1) acceptWins(p,rows[0].confirmed_wins);
       return Array.isArray(rows) && rows.length === 1 && rows[0].revision === revision;
     } catch (e) { if (e.status === 409) return false; throw e; }
   }
@@ -131,8 +142,8 @@ const Accounts = (() => {
         if (!await writeNext(p,p.rev,snapshot)) {
           // A lost response may already have committed. Never blindly upsert over a newer revision.
           const remote = await readRemote(p);
-          if (remote.migrate || JSON.stringify(remote.data) !== snapshot) { p.conflict = true; break; }
-          p.rev = remote.rev;
+          if (remote.migrate || cloudSnapshot(remote.data) !== snapshot) { p.conflict = true; break; }
+          acceptWins(p,remote.data.lifetimeWins); p.rev = remote.rev;
         } else p.rev = revision;
         p.ack = snapshot; p.error = false;
         if (p.ack === p.snapshot) clearDraft(p); else cache(p);
@@ -179,15 +190,15 @@ const Accounts = (() => {
         let r = await collect(p,p.rev);
         if (r.stale) {
           // Another device (or an earlier call whose reply was lost) advanced this clean save.
-          const row = await readRemote(p); Object.assign(GameState,row.data);
-          p.rev=row.rev; p.ack=row.migrate ? null : progressSnapshot(); capture(); await flush(p); changedProfile();
+          const row = await readRemote(p); Object.assign(GameState,row.data); acceptWins(p,row.data.lifetimeWins);
+          p.rev=row.rev; p.ack=row.migrate ? null : cloudSnapshot(); capture(); await flush(p); changedProfile();
           if (p.conflict || p.ack!==p.snapshot) throw Error('migration not saved');
           r = await collect(p,p.rev); if (r.stale) throw Error('changed again');
         }
         if (!Number.isSafeInteger(r.invited) || !Number.isSafeInteger(r.gold) || !Number.isSafeInteger(r.xp) ||
             r.revision !== p.rev + Number(!!(r.gold || r.xp))) throw Error('receipt');
         GameState.GOLD += r.gold; GameState.XP += r.xp;
-        p.rev=r.revision; p.ack=p.snapshot=progressSnapshot(); p.error=false; status(p); updateResources();
+        p.rev=r.revision; p.ack=p.snapshot=cloudSnapshot(); p.error=false; status(p); updateResources();
         Referrals.count(r.invited); const paid=Referrals.earnings(r);
         el('invite-status').textContent = paid ? 'Начислено: ' + paid + '.' : 'Все награды уже зачислены.';
       } catch { el('invite-status').textContent = 'Не удалось проверить награды. Повторите проверку при подключении.'; }
@@ -203,19 +214,25 @@ const Accounts = (() => {
       if (!draft) try { rewards = await collect(p,null); } catch { /* retry in the referral desk */ }
       return readRemote(p);
     };
-    const [row, ms] = await Promise.all([load(),readClock(p)]), remote = JSON.stringify(row.data);
+    const [row, ms] = await Promise.all([load(),readClock(p)]), remote = cloudSnapshot(row.data);
     // On first entry the guest never started playing: don't migrate/write that slot behind the menu.
     const fromEntry = atEntry();
     if (!fromEntry) saveProgress();
     p.rev = row.rev; p.ack = row.rev && !row.migrate ? remote : null; let data = row.data;
     if (draft) {
       const recovered = decodeProgress(draft.data);
-      if (JSON.stringify(recovered) !== remote) {
+      recovered.lifetimeWins=row.data.lifetimeWins;
+      if (cloudSnapshot(recovered) !== remote) {
         data = recovered; p.conflict = draft.rev !== row.rev; p.rev = draft.rev; p.adopted = draft;
       } else forgetExact(draft.k,draft.raw);
     }
+    p.wins=row.data.lifetimeWins;
+    if (p.registered) p.ranking=rankedDesk(p.id,async (op,args)=>{
+      if (player!==p) throw Error('account');
+      return rest(p,'rpc/city_tanks_ranked_'+op+'_v1','POST',args);
+    },n=>acceptWins(p,n));
     player = p; serverTime = ms; timeAt = performance.now();
-    Object.assign(GameState,data); rememberGuest(false); capture();
+    Object.assign(GameState,data); rememberGuest(false); capture(); p.ranking?.retry();
     if (fromEntry) {
       const dialog = el('account-modal');
       if (dialog.open && !p.conflict) dialog.close();
@@ -379,8 +396,8 @@ const Accounts = (() => {
     if (!player?.conflict || !confirm('Скачать копию текущего ангара и продолжить с облачной версией?')) return;
     run(async () => {
       const p = player, row = await readRemote(p); downloadDraft(); clearDraft(p);
-      p.rev=row.rev; p.ack=row.rev && !row.migrate ? JSON.stringify(row.data) : null; p.conflict=p.error=false;
-      Object.assign(GameState,row.data); p.snapshot = null; capture(); changedProfile(); message('Загружена облачная версия.');
+      p.rev=row.rev; p.ack=row.rev && !row.migrate ? cloudSnapshot(row.data) : null; p.conflict=p.error=false;
+      Object.assign(GameState,row.data); acceptWins(p,row.data.lifetimeWins); p.snapshot = null; capture(); changedProfile(); message('Загружена облачная версия.');
     });
   }
   function enterGuest() {
@@ -404,7 +421,7 @@ const Accounts = (() => {
       if (keepReview?.owner === player && keepReview?.raw) downloadSave(JSON.stringify(keepReview.raw),`city-tanks-cloud-r${keepReview.rev}.json`);
     });
     el('account-modal').addEventListener('close',() => { discardReview(); el('account-form').reset(); });
-    window.addEventListener('online',() => { if (player) { capture(); flush(player); } });
+    window.addEventListener('online',() => { if (player) { capture(); flush(player); player.ranking?.retry(); } });
     window.addEventListener('focus',async () => {
       const p=player; if (!p || busy || performance.now()-timeAt < 60000) return;
       try { const ms=await readClock(p); if (p===player) { serverTime=ms; timeAt=performance.now(); WinterSeason.refresh(true); } } catch { /* keep the last server clock */ }
@@ -433,6 +450,10 @@ const Accounts = (() => {
         check(); capture(); await flush(p); check();
         if (p.conflict || p.snapshot !== p.ack) throw Error('save');
       },
+      async refreshWins() {
+        check(); const rows=await rest(p,`${table}?player_id=eq.${p.id}&select=confirmed_wins`);
+        acceptWins(p,rows[0]?.confirmed_wins);
+      },
       rpc(op,ticket,args={}) { check(); return rest(p,'rpc/city_tanks_platoon_v1','POST',{op,ticket,args}); },
       frame(ticket,packet) { check(); return rest(p,'rpc/city_tanks_platoon_frame_v1','POST',{ticket,packet}); },
       async socket() {
@@ -443,14 +464,24 @@ const Accounts = (() => {
       }
     };
   }
-  // Show the latest acknowledged save, including a purchase or battle just finished.
-  // Viewing as a guest does not create an auth session or upload the local hangar.
+  async function startRanked(sector,teams) {
+    const p=player;
+    if (!p?.ranking || p.conflict || busy) return null;
+    try {
+      capture(); await flush(p); // register the actual, owned tank before its final rental use
+      if(p!==player || p.conflict || p.snapshot!==p.ack) return null;
+      return await p.ranking.start(sector,teams);
+    } catch { return null; } // keep the battle and its ordinary rewards available offline
+  }
+  // Flush player-owned progress and pending score receipts separately. Guests only read.
   async function standings() {
     const p = player;
-    if (p) await flush(p);
+    if (p) { await flush(p); await p.ranking?.retry(); }
     if (p !== player) throw Error('account');
-    return rest(p,'rpc/city_tanks_standings_v1','POST',{});
+    const rows=await rest(p,'rpc/city_tanks_standings_v1','POST',{});
+    if (p && Array.isArray(rows)) acceptWins(p,rows.find(r=>r.is_self && r.category==='wins')?.score);
+    return rows;
   }
-  return {init,open,logout,recover,downloadDraft,capture,now,platoonConnection,standings,
+  return {init,open,logout,recover,downloadDraft,capture,now,platoonConnection,startRanked,standings,
     get callsign(){return player?.registered ? (/^[a-z0-9_]{3,24}$/.test(player.email) ? player.email : 'Танкист-'+player.id.slice(0,6)) : '';},get active(){return !!player;},get switching(){return busy;}};
 })();

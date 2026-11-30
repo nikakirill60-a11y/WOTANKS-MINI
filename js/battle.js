@@ -32,7 +32,7 @@ function getAllBonuses(tankId) {
 
 // The notice covers loading and recoverable failures. A cancelled/failed sortie never
 // starts simulation, spends a booster or runs the end-of-match reward hooks.
-let battleLaunch = null;
+let battleLaunch = null, soloRank = null, resultVisit = 0;
 function battleNotice(title, text) {
   document.getElementById('deploy-roster').hidden = true;
   document.getElementById('battle-notice-title').textContent = title;
@@ -231,6 +231,11 @@ async function launchBattle(teamSize, net = null) {
     document.getElementById('combat-tank').textContent = DB[playerId].n;
     const nameplate = document.getElementById('combat-callsign');
     nameplate.hidden = !g.player.callsign; nameplate.textContent = g.player.callsign || '';
+    if (!net && !training && Accounts.active) {
+      const rank = await Accounts.startRanked(map,teams);
+      if (ticket.signal.aborted) { rank?.cancel(); return false; }
+      soloRank = rank;
+    }
     if (net) battleNotice('Сбор взвода', 'Местность готова. Ждём загрузки остальных участников…');
     else beginSortie();
     return true;
@@ -303,7 +308,19 @@ function endBattle(won) {
   GameState.XP += xpReward;
   GameState.GOLD += goldReward;
 
-  if (won && !GameState.training) GameState.lifetimeWins++;
+  const rank=soloRank; soloRank=null;
+  const note=document.getElementById('result-ranked'), visit=++resultVisit;
+  note.hidden=true;
+  if (won && !GameState.training && !Accounts.active) GameState.lifetimeWins++; // offline guest only
+  if (won && !GameState.training && Accounts.active && !GameState.platoon) {
+    note.hidden=false;
+    note.textContent=rank ? 'Проверяем победу для рейтинга…' : 'Бой без рейтинга: сервер не подтвердил выезд. Награды сохранены.';
+    rank?.finish(GameState.player,GameState.units).then(status=>{
+      if(visit!==resultVisit) return;
+      note.textContent=status==='credited' ? 'Победа засчитана в рейтинг.' : status==='pending' ?
+        'Нет подтверждения. Повторим при подключении или открытии топов.' : 'Сервер не подтвердил рейтинговую победу.';
+    });
+  } else rank?.cancel();
   GameState.lifetimeKills += GameState.battleKills;
   saveProgress();
 
@@ -350,6 +367,7 @@ function endBattle(won) {
 }
 
 function backToGarage() {
+  ++resultVisit; soloRank?.cancel(); soloRank=null;
   if (typeof Platoons !== 'undefined') Platoons.detach();
   GameState.platoon = null;
   document.body.classList.remove('drum-equipped', 'spg-equipped');

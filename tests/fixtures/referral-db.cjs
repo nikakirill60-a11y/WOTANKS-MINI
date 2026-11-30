@@ -3,15 +3,15 @@
 const {PGlite}=require('@electric-sql/pglite'), {randomUUID,webcrypto}=require('node:crypto');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{stripTypeScriptTypes}=require('node:module');
 const source=file=>fs.readFileSync(path.join(__dirname,'../..',file),'utf8');
-async function database(t,{platoons=false,standings=false,depot=false}={}) {
+async function database(t,{depot=false,beforeRanking}={}) {
   const db=await PGlite.create(); t.after(()=>db.close());
   await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth;
-    create table auth.users(id uuid primary key,email text unique,email_confirmed_at timestamptz default now(),is_anonymous boolean default false,deleted_at timestamptz,raw_app_meta_data jsonb,raw_user_meta_data jsonb);
+    create table auth.users(id uuid primary key,email text unique,email_confirmed_at timestamptz default now(),is_anonymous boolean default false,banned_until timestamptz,deleted_at timestamptz,raw_app_meta_data jsonb,raw_user_meta_data jsonb);
     create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
     grant usage on schema auth to anon,authenticated,service_role;`);
   for(const file of ['winter_player_saves','player_signup_limits','player_referrals'])await db.exec(source(`db/${file}.sql`));
-  if(standings) await db.exec(source('db/player_standings.sql'));
-  if(platoons) {
+  await db.exec(source('db/player_standings.sql'));
+  {
     await db.exec(`create schema realtime; create table realtime.messages(extension text); alter table realtime.messages enable row level security;
       create function realtime.topic() returns text language sql stable as $$select current_setting('realtime.topic',true)$$;
       grant usage on schema realtime to authenticated; grant select,insert on realtime.messages to authenticated;`);
@@ -33,7 +33,7 @@ async function database(t,{platoons=false,standings=false,depot=false}={}) {
   });
   const rpc=async(uid,name,args=[],service=false)=>(await as(uid,`select public.${name}(${args.map((_,i)=>'$'+(i+1)).join(',')}) as result`,args,service))[0].result;
   let keeper;
-  if(depot) {
+  {
     keeper=await identity('fixture_keeper@players.citytanks.invalid');
     await db.transaction(async tx=>{
       await tx.query("select set_config('city_tanks.depot_keeper_id',$1,true)",[keeper]);
@@ -41,7 +41,13 @@ async function database(t,{platoons=false,standings=false,depot=false}={}) {
     });
     await db.exec(source('db/depot_catalog_02.sql'));
   }
-  return {rows,identity,as,rpc,keeper};
+  if(!depot) { // install the real catalogue without a visible fixture player in unrelated tests
+    await rows('delete from auth.users where id=$1',[keeper]); keeper=null;
+  }
+  const pg={rows,identity,as,rpc,keeper};
+  if(beforeRanking) await beforeRanking(pg);
+  await db.exec('begin;\n'+source('db/ranked_wins.sql')+'\ncommit;');
+  return pg;
 }
 async function bridge(t,options) {
   const pg=await database(t,options), passwords=new Map(),sessions=new Map(),errors=[];
@@ -75,6 +81,13 @@ async function bridge(t,options) {
         return reply(200,await pg.as(uid,'select * from public.city_tanks_standings_v1()'));
       if(!uid)return reply(401,{});
       if(u.pathname==='/auth/v1/logout')return reply(200,{});
+      if(u.pathname.endsWith('/rpc/city_tanks_ranked_start_v1')) return reply(200,await pg.rpc(uid,'city_tanks_ranked_start_v1',[body.sector,JSON.stringify(body.teams)]));
+      if(u.pathname.endsWith('/rpc/city_tanks_ranked_report_v1')) {
+        if(body.action==='finish' && state.rankOffline) return r.abort();
+        const result=await pg.rpc(uid,'city_tanks_ranked_report_v1',[body.ticket,body.action,JSON.stringify(body.evidence)]);
+        if(body.action==='finish' && state.dropRankFinish) {state.dropRankFinish=false; return r.abort();}
+        return reply(200,result);
+      }
       if(options?.platoons && u.pathname.endsWith('/rpc/city_tanks_platoon_frame_v1'))return reply(200,await pg.rpc(uid,'city_tanks_platoon_frame_v1',[body.ticket,body.packet]));
       if(options?.platoons && u.pathname.endsWith('/rpc/city_tanks_platoon_v1'))return reply(200,await pg.rpc(uid,'city_tanks_platoon_v1',[body.op,body.ticket,body.args]));
       if(u.pathname.endsWith('/rpc/city_tanks_depot_inbox_v1'))return reply(200,options?.depot?await pg.rpc(uid,'city_tanks_depot_inbox_v1'):{dispatch:false,items:[]});
@@ -91,9 +104,9 @@ async function bridge(t,options) {
       }
       if(u.pathname!=='/rest/v1/city_tanks_saves_v1')throw Error('unexpected route: '+u.pathname);
       const owner=method==='POST'?body.player_id:u.searchParams.get('player_id')?.slice(3);
-      if(method==='GET')return reply(200,await pg.as(uid,'select revision,progress from public.city_tanks_saves_v1 where player_id=$1',[owner]));
-      if(method==='POST')return reply(201,await pg.as(uid,'insert into public.city_tanks_saves_v1 values($1,$2,$3) returning revision',[owner,body.revision,JSON.stringify(body.progress)]));
-      if(method==='PATCH')return reply(200,await pg.as(uid,'update public.city_tanks_saves_v1 set revision=$2,progress=$3 where player_id=$1 and revision=$4 returning revision',[owner,body.revision,JSON.stringify(body.progress),u.searchParams.get('revision').slice(3)]));
+      if(method==='GET')return reply(200,await pg.as(uid,'select revision,progress,confirmed_wins from public.city_tanks_saves_v1 where player_id=$1',[owner]));
+      if(method==='POST')return reply(201,await pg.as(uid,'insert into public.city_tanks_saves_v1(player_id,revision,progress) values($1,$2,$3) returning revision,confirmed_wins',[owner,body.revision,JSON.stringify(body.progress)]));
+      if(method==='PATCH')return reply(200,await pg.as(uid,'update public.city_tanks_saves_v1 set revision=$2,progress=$3 where player_id=$1 and revision=$4 returning revision,confirmed_wins',[owner,body.revision,JSON.stringify(body.progress),u.searchParams.get('revision').slice(3)]));
       throw Error(method);
     } catch(e){errors.push(e.message);return reply(500,{});}
   };

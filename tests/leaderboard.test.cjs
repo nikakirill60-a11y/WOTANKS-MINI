@@ -151,7 +151,7 @@ test('account sees its own place outside the ten, then a synced reward moves it 
   assert.equal((await names(page))[0], 'cadet'); assert.equal(await page.locator('.standings-self').count(), 0);
 });
 
-test('repeated training victories do not advance the synced wins board; team wins still count once', async t => {
+test('repeated training victories pay no cloud resources or wins; team wins still count once', async t => {
   const { route, pg, state } = await bridge(t, { standings: true });
   const { page, click } = await openGame(t, { route, enterGuest: false, mobile: true, webgl: true });
   await click('РЕГИСТРАЦИЯ'); await page.locator('#profile-handle').fill('score_cadet');
@@ -174,8 +174,9 @@ test('repeated training victories do not advance the synced wins board; team win
       endBattle(true); backToGarage(); // duplicate settlement must be harmless
     });
   }
-  async function score() {
-    await click('Топы'); await loaded(page); await click('Победы');
+  const wallet=()=>page.evaluate(()=>[GameState.GOLD,GameState.SILVER,GameState.XP]);
+  async function score(board='Победы') {
+    await click('Топы'); await loaded(page); await click(board);
     const text = await page.locator('.standings-self td:last-child').innerText();
     await click('В ангар'); return Number(text);
   }
@@ -184,9 +185,10 @@ test('repeated training victories do not advance the synced wins board; team win
   state.rankOffline=false; state.dropRankFinish=true; // retry after reload; lose the successful reply
   await page.reload(); await page.waitForFunction(() => Accounts.active && !Accounts.switching);
   assert.equal(await score(), 1);
-  await win(true); await win(true); assert.equal(await score(), 1);
+  const earned=await wallet();
+  await win(true); await win(true); assert.equal(await score(), 1); assert.equal(await score('Золото'),earned[0]);
   await page.reload(); await page.waitForFunction(() => Accounts.active && !Accounts.switching);
-  assert.equal(await page.evaluate(() => GameState.lifetimeWins), 1);
+  assert.equal(await page.evaluate(() => GameState.lifetimeWins), 1); assert.deepEqual(await wallet(),earned);
   await win(false); assert.equal(await score(), 2);
   assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('ct_rank_finish_v1:')).length),0);
 });

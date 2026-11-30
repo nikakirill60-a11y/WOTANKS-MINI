@@ -33,6 +33,13 @@ test('four assignments total; reject overbooking, preserve positions on restore,
   assert.ok(set(3,null));assert.equal(settle(.20).dropped,false);assert.deepEqual(g.inventory,{ornament:3});assert.deepEqual(g.tree2026,owned);
 });
 
+test('a practice result grants neither an ornament bonus nor a case, even with four equipped balls', () => {
+  const g={training:true,treeSlots2026:Array(4).fill('bauble'),inventory:{ornament:2}};
+  const result=rules.settle(g,{silver:300,xp:2100,gold:200},()=>assert.fail('practice drew loot'));
+  assert.deepEqual({...result.extra},{silver:0,xp:0,gold:0});assert.equal(result.chance,0);assert.equal(result.dropped,false);
+  assert.deepEqual(g.inventory,{ornament:2});
+});
+
 const withRolls = (button,rolls) => button.evaluate((el,rolls) => {
   const random = Math.random; try { Math.random = () => rolls.length ? rolls.shift() : random(); el.click(); return rolls.length; }
   finally { Math.random = random; }

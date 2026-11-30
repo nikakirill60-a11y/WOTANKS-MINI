@@ -37,11 +37,10 @@ const TreeEvent = (() => {
   }
   // Only the final battle settlement rolls a case. Neither sealed cases nor loose toys grant bonuses.
   function settle(g, base, random = Math.random) {
+    if (g.training) return { extra:{silver:0, xp:0, gold:0}, chance:0, dropped:false };
     const percent = bonuses(g.treeSlots2026), extra = {};
     for (const k of Object.keys(percent)) extra[k] = Math.floor(base[k] * percent[k] / 100);
-    // The tutorial launches the same training sortie. Keep currency bonuses,
-    // but do not even roll RNG for a case in either practice mode.
-    const chance = g.training ? 0 : dropChance(g.treeSlots2026), dropped = chance > 0 && random() < chance / 100;
+    const chance = dropChance(g.treeSlots2026), dropped = random() < chance / 100;
     if (dropped) g.inventory[boxId] = (g.inventory[boxId] || 0) + 1;
     return { extra, chance, dropped };
   }

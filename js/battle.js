@@ -266,6 +266,44 @@ function beginSortie() {
   }
 }
 
+// Both practice modes use training=true. Skip the entire payout, before spending
+// a booster, applying kill XP or ornaments, or drawing a container.
+function settleBattleRewards(g, won) {
+  if (g.training) return null;
+  let silver = Math.floor(g.battleDmg * 0.5 + g.battleKills * 200);
+  let xpReward = Math.floor(g.battleKills * 500 + (won ? 300 : 100));
+  let xpMul = 1,
+    goldMul = 1,
+    silverMul = 1;
+
+  if (g.boosters.xp > 0) {
+    xpMul = CONFIG.BOOSTERS.xp.multiplier;
+    g.boosters.xp--;
+  }
+  if (g.boosters.gold > 0) {
+    goldMul = CONFIG.BOOSTERS.gold.multiplier;
+    g.boosters.gold--;
+  }
+  if (g.boosters.silver > 0) {
+    silverMul = CONFIG.BOOSTERS.silver.multiplier;
+    g.boosters.silver--;
+  }
+
+  silver = Math.floor(silver * silverMul);
+  // The per-kill tier award isn't multiplied by the consumable XP booster. It is
+  // battle XP, though: settle it once, with the tree bonus, for solo and platoon alike.
+  xpReward = Math.floor(xpReward * xpMul) + g.battleKillXP;
+  let goldReward = Math.floor((won ? 100 : 10) * goldMul);
+  const tree = TreeEvent.settle(g, { silver, xp:xpReward, gold:goldReward });
+  const nationalBox = nationalVictoryBox(g, won);
+  silver += tree.extra.silver; xpReward += tree.extra.xp; goldReward += tree.extra.gold;
+
+  g.SILVER += silver;
+  g.XP += xpReward;
+  g.GOLD += goldReward;
+  return { silver, xpReward, goldReward, xpMul, silverMul, goldMul, tree, nationalBox };
+}
+
 // ========== КОНЕЦ БОЯ ==========
 function endBattle(won) {
   if (!GameState.gameActive) return;
@@ -276,37 +314,7 @@ function endBattle(won) {
   document.getElementById('mobile-controls').classList.remove('show');
   GameState.totalBattles = (GameState.totalBattles || 0) + 1;
 
-  let silver = Math.floor(GameState.battleDmg * 0.5 + GameState.battleKills * 200);
-  let xpReward = Math.floor(GameState.battleKills * 500 + (won ? 300 : 100));
-  let xpMul = 1,
-    goldMul = 1,
-    silverMul = 1;
-
-  if (GameState.boosters.xp > 0) {
-    xpMul = CONFIG.BOOSTERS.xp.multiplier;
-    GameState.boosters.xp--;
-  }
-  if (GameState.boosters.gold > 0) {
-    goldMul = CONFIG.BOOSTERS.gold.multiplier;
-    GameState.boosters.gold--;
-  }
-  if (GameState.boosters.silver > 0) {
-    silverMul = CONFIG.BOOSTERS.silver.multiplier;
-    GameState.boosters.silver--;
-  }
-
-  silver = Math.floor(silver * silverMul);
-  // The per-kill tier award isn't multiplied by the consumable XP booster. It is
-  // battle XP, though: settle it once, with the tree bonus, for solo and platoon alike.
-  xpReward = Math.floor(xpReward * xpMul) + GameState.battleKillXP;
-  let goldReward = Math.floor((won ? 100 : 10) * goldMul);
-  const tree = TreeEvent.settle(GameState, { silver, xp:xpReward, gold:goldReward });
-  const nationalBox = nationalVictoryBox(GameState, won);
-  silver += tree.extra.silver; xpReward += tree.extra.xp; goldReward += tree.extra.gold;
-
-  GameState.SILVER += silver;
-  GameState.XP += xpReward;
-  GameState.GOLD += goldReward;
+  const rewards = settleBattleRewards(GameState, won);
 
   const rank=soloRank; soloRank=null;
   const note=document.getElementById('result-ranked'), visit=++resultVisit;
@@ -328,41 +336,28 @@ function endBattle(won) {
   document.getElementById('result-title').innerText = GameState.training ? 'ИТОГ ТРЕНИРОВКИ' : won ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ';
   document.getElementById('result-title').style.color = won ? '#2ecc71' : '#e74c3c';
 
-  let boostInfo = '';
-  if (xpMul > 1) boostInfo += '<br><span style="color:#3498db">⭐ Бустер XP x' + xpMul + '</span>';
-  if (silverMul > 1) boostInfo += '<br><span style="color:#bdc3c7">💰 Бустер ₽ x' + silverMul + '</span>';
-  if (goldMul > 1) boostInfo += '<br><span style="color:#f1c40f">🪙 Бустер G x' + goldMul + '</span>';
-
+  const lines = [`Урон: ${Math.floor(GameState.battleDmg)}`, `Фрагов: ${GameState.battleKills}`];
+  const resultNote = document.getElementById('result-tree');
+  if (rewards) {
+    const { silver, xpReward, goldReward, xpMul, silverMul, goldMul, tree, nationalBox } = rewards;
+    lines.push(`Серебро: +${silver}₽`, `Опыт: +${xpReward} XP`, `Золото: +${goldReward} G`);
+    if (xpMul > 1) lines.push(`<span style="color:#3498db">⭐ Бустер XP x${xpMul}</span>`);
+    if (silverMul > 1) lines.push(`<span style="color:#bdc3c7">💰 Бустер ₽ x${silverMul}</span>`);
+    if (goldMul > 1) lines.push(`<span style="color:#f1c40f">🪙 Бустер G x${goldMul}</span>`);
+    const {silver:s, xp:x, gold:g} = tree.extra;
+    resultNote.textContent = [
+      (s || x || g) ? `В награду вошёл бонус ёлки: +${s} ₽, +${x} XP, +${g} G.` : '',
+      nationalBox ? `За победу получен «${CONTAINERS[nationalBox].name}». Откройте его в инвентаре.` : '',
+      tree.dropped ? 'Получен ёлочный ларец! Откройте его в ангаре → «Ёлка».' : `Ёлочный ларец не выпал (шанс ${tree.chance}%).`
+    ].filter(Boolean).join(' ');
+  } else {
+    resultNote.textContent = 'Тренировка и обучение — без наград: золото, серебро, опыт и контейнеры не выдаются. Победы не засчитываются, бустеры не расходуются.';
+  }
   if (GameState.player?.rented) {
     const term = HangarSlots.rentalTerm(GameState.player.id);
-    boostInfo += '<br>' + (term ? `Остаток аренды: ${term}.` : `Аренда ${DB[GameState.player.id].n} завершена.`);
+    lines.push(term ? `Остаток аренды: ${term}.` : `Аренда ${DB[GameState.player.id].n} завершена.`);
   }
-
-  document.getElementById('result-stats').innerHTML =
-    'Урон: ' +
-    Math.floor(GameState.battleDmg) +
-    '<br>' +
-    'Фрагов: ' +
-    GameState.battleKills +
-    '<br>' +
-    'Серебро: +' +
-    silver +
-    '₽<br>' +
-    'Опыт: +' +
-    xpReward +
-    ' XP<br>' +
-    'Золото: +' +
-    goldReward +
-    ' G' +
-    boostInfo;
-
-  const {silver:s, xp:x, gold:g} = tree.extra;
-  document.getElementById('result-tree').textContent = [
-    (s || x || g) ? `В награду вошёл бонус ёлки: +${s} ₽, +${x} XP, +${g} G.` : '',
-    nationalBox ? `За победу получен «${CONTAINERS[nationalBox].name}». Откройте его в инвентаре.` : '',
-    GameState.training ? 'В тренировке и обучении победы не засчитываются, контейнеры не выдаются.' :
-    tree.dropped ? 'Получен ёлочный ларец! Откройте его в ангаре → «Ёлка».' : `Ёлочный ларец не выпал (шанс ${tree.chance}%).`
-  ].filter(Boolean).join(' ');
+  document.getElementById('result-stats').innerHTML = lines.join('<br>');
   updateInvCount(); updateBoosterUI();
 }
 

@@ -7,7 +7,9 @@ const board = 'select * from public.city_tanks_standings_v1()';
 const domain = '@players.citytanks.invalid';
 async function player(pg, name, progress) {
   const id = await pg.identity(name.includes('@') ? name : name + domain);
-  if (progress) await pg.rows('insert into public.city_tanks_saves_v1 values ($1,1,$2)', [id, JSON.stringify(progress)]);
+  // Trusted fixture totals (the cutover from legacy saves is tested separately).
+  if (progress) await pg.rows('insert into public.city_tanks_saves_v1(player_id,revision,progress,confirmed_wins) values ($1,1,$2,$3)',
+    [id, JSON.stringify(progress), Number.isSafeInteger(progress.lifetimeWins) && progress.lifetimeWins>0 ? progress.lifetimeWins : 0]);
   return id;
 }
 const scores = (rows, name) => Object.fromEntries(rows.filter(r => r.callsign === name).map(r => [r.category, r.score]));
@@ -70,7 +72,7 @@ test('shared ranks, deterministic ten-player cutoff and only the caller’s addi
   assert.deepEqual(gold.slice(0, 3).map(r => [r.callsign, r.place, r.score]), [['pilot00', 1, 250], ['pilot11', 1, 250], ['pilot01', 3, 0]]);
   await pg.as(first, 'update public.city_tanks_saves_v1 set revision=2,progress=$1 where player_id=$2', [JSON.stringify({ owned: [], selected: null, GOLD: 0 }), first]);
   const afterSale = (await pg.as(first, board)).filter(r => r.is_self);
-  assert.deepEqual(scores(afterSale, 'pilot00'), { tanks: 0, wins: 0, gold: 0 });
+  assert.deepEqual(scores(afterSale, 'pilot00'), { tanks: 0, wins: 5, gold: 0 });
   assert.equal(afterSale.find(r => r.category === 'tanks').place, 12);
 });
 
@@ -150,7 +152,7 @@ test('account sees its own place outside the ten, then a synced reward moves it 
 });
 
 test('repeated training victories do not advance the synced wins board; team wins still count once', async t => {
-  const { route } = await bridge(t, { standings: true });
+  const { route, pg, state } = await bridge(t, { standings: true });
   const { page, click } = await openGame(t, { route, enterGuest: false, mobile: true, webgl: true });
   await click('РЕГИСТРАЦИЯ'); await page.locator('#profile-handle').fill('score_cadet');
   await page.locator('#profile-pass').fill('fixture passphrase'); await page.locator('#account-submit').click();
@@ -162,8 +164,15 @@ test('repeated training victories do not advance the synced wins board; team win
       const launching = practice ? startTraining() : startBattle(7);
       document.getElementById('deploy-skip').click();
       if (!await launching) throw Error('Sortie did not launch');
-      stopBattleLoop(); endBattle(true); endBattle(true); backToGarage();
+      stopBattleLoop();
     }, training);
+    if(!training) await pg.rows("update city_tanks_private.ranked_sorties set opened=now()-interval '1 minute'");
+    await page.evaluate(()=>{
+      const enemies=GameState.units.filter(u=>u.team==='enemy');
+      enemies[0].hp=0; enemies[0].dead=true; update(); // first wreck on the actual deployed roster
+      if(GameState.gameActive) { for(const u of enemies) {u.hp=0; u.dead=true;} update(); }
+      endBattle(true); backToGarage(); // duplicate settlement must be harmless
+    });
   }
   async function score() {
     await click('Топы'); await loaded(page); await click('Победы');
@@ -171,9 +180,13 @@ test('repeated training victories do not advance the synced wins board; team win
     await click('В ангар'); return Number(text);
   }
 
-  await win(false); assert.equal(await score(), 1);
+  state.rankOffline=true; await win(false); assert.equal(await score(), 0); // offline result is not a score
+  state.rankOffline=false; state.dropRankFinish=true; // retry after reload; lose the successful reply
+  await page.reload(); await page.waitForFunction(() => Accounts.active && !Accounts.switching);
+  assert.equal(await score(), 1);
   await win(true); await win(true); assert.equal(await score(), 1);
   await page.reload(); await page.waitForFunction(() => Accounts.active && !Accounts.switching);
   assert.equal(await page.evaluate(() => GameState.lifetimeWins), 1);
   await win(false); assert.equal(await score(), 2);
+  assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('ct_rank_finish_v1:')).length),0);
 });

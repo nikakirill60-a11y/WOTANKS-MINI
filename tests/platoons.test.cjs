@@ -37,6 +37,9 @@ test('registered seats only: private membership, leases, readiness barrier, send
   await assert.rejects(as(c,'select * from city_tanks_private.platoon_frames'));assert.deepEqual(await frame(c,{n:2},randomUUID()),{closed:true});
   const result={won:true,scores:[[31,1,500],[0,0,0],[10,0,0]]}; assert.equal((await call(c,'finish',{result})).error,'state');
   assert.equal((await call(a,'finish',{result:{...result,scores:[[0,-1,0]]}})).error,'invalid');assert.deepEqual((await call(a,'finish',{result})).result,result);
+  assert.deepEqual((await call(a,'finish',{result})).result,result); // no second receipt
+  assert.deepEqual(await rows('select pilot,kind from city_tanks_private.win_receipts order by pilot'),[a,c].sort().map(pilot=>({pilot,kind:'platoon'})));
+  for(const uid of [a,c]) assert.equal((await rows('select confirmed_wins from public.city_tanks_saves_v1 where player_id=$1',[uid]))[0].confirmed_wins,1);
   await call(a,'leave');assert.deepEqual((await call(c,'poll')).result,result);assert.equal(await rpc(c,channel,[topic(2),true]),false);await call(c,'leave');
   const late=await call(a,'create',{tank:'MS1',map:'city'});await call(b,'join',{...join,code:late.code});await rows("update city_tanks_private.platoon_seats set seen=now()-interval '3 min' where uid=$1",[a]);
   assert.equal((await call(b,'poll')).error,'missing');assert.equal((await call(b,'create',{tank:'MS1',map:'port'})).me,0);

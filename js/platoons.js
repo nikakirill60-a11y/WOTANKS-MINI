@@ -88,6 +88,9 @@ const Platoons = (() => {
       else if (r.phase==='live' && s.prepared && !s.net.live) s.net.start();
       else if (r.phase==='done' && s.prepared && !s.settled) {
         s.settled=true;
+        // The live → done transition already credited every loaded seat, even on old clients.
+        if (r.result.won) try { await s.conn.refreshWins(); } catch { /* the receipt survives a lost reply */ }
+        if (s!==session) return;
         if (!s.net.live) s.net.start();
         const [damage,kills,bonus]=r.result.scores[r.me]; GameState.battleDmg=damage; GameState.battleKills=kills; GameState.battleKillXP=bonus;
         endBattle(r.result.won); detach(); GameState.platoon=null;

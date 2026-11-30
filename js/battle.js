@@ -303,12 +303,12 @@ function endBattle(won) {
   GameState.XP += xpReward;
   GameState.GOLD += goldReward;
 
-  if (won) GameState.lifetimeWins++;
+  if (won && !GameState.training) GameState.lifetimeWins++;
   GameState.lifetimeKills += GameState.battleKills;
   saveProgress();
 
   document.getElementById('result-screen').classList.add('show');
-  document.getElementById('result-title').innerText = won ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ';
+  document.getElementById('result-title').innerText = GameState.training ? 'ИТОГ ТРЕНИРОВКИ' : won ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ';
   document.getElementById('result-title').style.color = won ? '#2ecc71' : '#e74c3c';
 
   let boostInfo = '';
@@ -343,7 +343,7 @@ function endBattle(won) {
   document.getElementById('result-tree').textContent = [
     (s || x || g) ? `В награду вошёл бонус ёлки: +${s} ₽, +${x} XP, +${g} G.` : '',
     nationalBox ? `За победу получен «${CONTAINERS[nationalBox].name}». Откройте его в инвентаре.` : '',
-    GameState.training ? 'В тренировке и обучении контейнеры не выдаются.' :
+    GameState.training ? 'В тренировке и обучении победы не засчитываются, контейнеры не выдаются.' :
     tree.dropped ? 'Получен ёлочный ларец! Откройте его в ангаре → «Ёлка».' : `Ёлочный ларец не выпал (шанс ${tree.chance}%).`
   ].filter(Boolean).join(' ');
   updateInvCount(); updateBoosterUI();

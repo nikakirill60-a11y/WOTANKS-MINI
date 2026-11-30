@@ -184,6 +184,7 @@ test('training and tutorial never roll either container; practice currency bonus
     },{mode,won});
     assert.equal(result.training,practice);assert.equal(result.tutorial,mode==='tutorial');assert.deepEqual(result.draws,practice?[0,0]:[1,+won]);
     const after=await saved();assert.deepEqual([after.SILVER-before.SILVER,after.XP-before.XP,after.GOLD-before.GOLD],[110,won?330:110,won?110:11]);
+    assert.equal(after.lifetimeWins, before.lifetimeWins + Number(won && !practice));
     if(practice){assert.match(result.text,/контейнеры не выдаются/);assert.doesNotMatch(result.text,/получен|не выпал/i);}
     else{inventory.ornament++;if(won)inventory['national-ussr']++;assert.match(result.text,/Получен ёлочный ларец/);}
     assert.deepEqual(after.inventory,inventory);before=after;

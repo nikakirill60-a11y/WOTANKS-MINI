@@ -148,3 +148,32 @@ test('account sees its own place outside the ten, then a synced reward moves it 
   await page.locator('#account-back').click(); await click('Топы'); await loaded(page);
   assert.equal((await names(page))[0], 'cadet'); assert.equal(await page.locator('.standings-self').count(), 0);
 });
+
+test('repeated training victories do not advance the synced wins board; team wins still count once', async t => {
+  const { route } = await bridge(t, { standings: true });
+  const { page, click } = await openGame(t, { route, enterGuest: false, mobile: true, webgl: true });
+  await click('РЕГИСТРАЦИЯ'); await page.locator('#profile-handle').fill('score_cadet');
+  await page.locator('#profile-pass').fill('fixture passphrase'); await page.locator('#account-submit').click();
+  await page.waitForFunction(() => Accounts.active && !Accounts.switching);
+
+  async function win(training) {
+    await page.evaluate(async practice => {
+      GameState.controlMode = 'mobile';
+      const launching = practice ? startTraining() : startBattle(7);
+      document.getElementById('deploy-skip').click();
+      if (!await launching) throw Error('Sortie did not launch');
+      stopBattleLoop(); endBattle(true); endBattle(true); backToGarage();
+    }, training);
+  }
+  async function score() {
+    await click('Топы'); await loaded(page); await click('Победы');
+    const text = await page.locator('.standings-self td:last-child').innerText();
+    await click('В ангар'); return Number(text);
+  }
+
+  await win(false); assert.equal(await score(), 1);
+  await win(true); await win(true); assert.equal(await score(), 1);
+  await page.reload(); await page.waitForFunction(() => Accounts.active && !Accounts.switching);
+  assert.equal(await page.evaluate(() => GameState.lifetimeWins), 1);
+  await win(false); assert.equal(await score(), 2);
+});

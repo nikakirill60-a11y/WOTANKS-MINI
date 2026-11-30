@@ -18,7 +18,7 @@ test('Bob promo: full depot queues one permanent vehicle; reload, duplicate code
   await click('Выбрать для боя: '+name);assert.equal(await page.locator('#dispatch-name').innerText(),name);
 });
 
-test('mobile: actual Bob OBJ in hangar and training, independent atlas, automatic lists, eight-shot clip and permanent win/loss receipts',async t=>{
+test('mobile: actual Bob OBJ in hangar and training, independent atlas, automatic lists, eight-shot clip and no training payout on win or loss',async t=>{
   const {page,click,saved}=await openGame(t,{mobile:true,webgl:true,seed:{GOLD:9}});
   assert.match(await redeem(page,click,'Bob'),/Bob Semple "Tank".*навсегда/);
   await click('Выбрать для боя: '+name);await page.waitForFunction(()=>DepotView.stats()?.id==='BOB_SEMPLE');
@@ -28,6 +28,7 @@ test('mobile: actual Bob OBJ in hangar and training, independent atlas, automati
   assert.equal(draws.length,10);assert.ok(draws.every(([a,b,c])=>a===b&&a===c));
   await page.locator('#sector-atlas summary').click();await page.selectOption('#atlas-sector','airfield');await page.locator('#sector-atlas summary').click();
   await click('ТРЕНИРОВКА');await page.selectOption('#train-nat-select','new-zealand');assert.equal(await page.locator('#enemy-select').inputValue(),id);
+  const before=await saved();
   await nextMap(page,'quarry');
   await page.evaluate(()=>{GameState.controlMode='mobile';window.depart=startTraining();});
   await page.locator('#deploy-roster').waitFor();assert.match(await page.locator('#deploy-allies .own-seat').innerText(),/I · Bob Semple "Tank".*вы/);
@@ -44,11 +45,11 @@ test('mobile: actual Bob OBJ in hangar and training, independent atlas, automati
     endBattle(true);endBattle(true);return values;
   });
   assert.deepEqual(stats,['quarry','touch',150,8,8,3800,30,13,13,18,19848,8,Array(8).fill(8),true,3800]);
-  assert.deepEqual((await saved()).inventory,{});assert.equal((await saved()).GOLD,109);
+  assert.deepEqual((await saved()).inventory,{});assert.equal((await saved()).GOLD,before.GOLD);
   await page.locator('#result-screen button').click();await nextMap(page,'desert');
   await page.evaluate(()=>{window.depart=startTraining();});await page.locator('#deploy-skip').click();
   assert.ok(await page.evaluate(async()=>{if(!await depart)return false;stopBattleLoop();endBattle(false);return GameState.arena.id==='desert';}));
-  await page.reload();const done=await saved();assert.equal(done.GOLD,119);assert.deepEqual(done.owned,['MS1',id]);assert.deepEqual(done.rentalBattles,{});assert.deepEqual(done.inventory,{});
+  await page.reload();const done=await saved();assert.deepEqual([done.GOLD,done.SILVER,done.XP],[before.GOLD,before.SILVER,before.XP]);assert.deepEqual(done.owned,['MS1',id]);assert.deepEqual(done.rentalBattles,{});assert.deepEqual(done.inventory,{});
 });
 
 test('PC: both full 15×15 teams shown before input capture are the actual teams; a cancelled briefing does not settle a battle',async t=>{

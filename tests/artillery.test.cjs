@@ -138,7 +138,7 @@ test('four playable sorties only: no charge for a target or cancelled load, no r
   const final=await saved();assert.deepEqual(final.owned,fleet.filter(id=>id!=='GPZ').concat('BT42'));
   assert.deepEqual([final.selected,final.pendingVehicles,final.garageSlots,final.usedPromos,final.rentalBattles],['MS1',['T62A'],10,['ARTA'],{}]);
   for(const k of ['modules','upgrades','upgradesBought'])assert.equal(final[k].GPZ,undefined);
-  assert.deepEqual(final.modules.MS1,['optics']);assert.equal(final.totalBattles,3);assert.equal(final.GOLD,start.GOLD+70,'battle rewards only');
+  assert.deepEqual(final.modules.MS1,['optics']);assert.equal(final.totalBattles,3);assert.equal(final.GOLD,start.GOLD+100,'one team win pays; the two completed training losses do not');
   assert.equal(await page.locator('.tank-slot[data-tank-id="GPZ"]').count(),0);assert.equal(await page.locator('#dispatch-name').innerText(),'МС-1');
   assert.equal(await page.evaluate(async()=>{const id=GameState.selected;try{GameState.selected='GPZ';return await startTraining();}finally{GameState.selected=id;}}),false);
   await click('Код');assert.match(await redeem(page),/Уже использован/);assert.deepEqual(await saved(),final);

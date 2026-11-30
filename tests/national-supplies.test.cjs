@@ -163,11 +163,11 @@ for(const mobile of [false,true])test(`French all-branches graph: distinct click
   for(const [id,name] of [['AMX-12-T','AMX 12 t'],['AMD178B','Panhard AMD 178B']]){await page.locator(`.node[data-tank-id="${id}"]`).click();assert.equal(await page.locator('#tree-name').innerText(),name);}
 });
 
-test('training and tutorial never roll either container; practice currency bonuses remain and the next team match is eligible again',async t=>{
+test('training and tutorial pay nothing on wins or losses; team settlement still uses boosters, kill XP and both drops once',async t=>{
   const inventory={basic:1,ornament:2,'national-ussr':3};
-  const {page,saved}=await openGame(t,{mobile:true,webgl:true,seed:{inventory,tree2026:{bauble:1},treeSlots2026:['bauble',null,null,null]}});
+  const {page,saved}=await openGame(t,{mobile:true,webgl:true,seed:{GOLD:75,SILVER:6000,XP:840,inventory,boosters:{gold:1,silver:1,xp:1},tree2026:{bauble:1},treeSlots2026:['bauble',null,null,null]}});
   let before=await saved();
-  for(const [mode,won] of [['training',true],['training',false],['tutorial',true],['tutorial',false],[10,true],[15,false]]){
+  for(const [mode,won] of [['training',true],['training',false],['tutorial',true],['tutorial',false],[10,true],['training',true],[15,false]]){
     const practice=typeof mode==='string';
     const result=await page.evaluate(async({mode,won})=>{
       GameState.controlMode='mobile';
@@ -178,16 +178,26 @@ test('training and tutorial never roll either container; practice currency bonus
       // A zero roll always wins when eligible. Count draws only at the two reward hooks.
       TreeEvent.settle=(g,base)=>tree(g,base,()=>{draws[0]++;return 0;});
       nationalVictoryBox=(g,won)=>national(g,won,()=>{draws[1]++;return 0;});
-      try{creditDamage(GameState.player,200);endBattle(won);endBattle(won);}
+      try{creditDamage(GameState.player,200);creditKill(GameState.player,500);endBattle(won);endBattle(won);}
       finally{TreeEvent.settle=tree;nationalVictoryBox=national;}
-      const text=document.getElementById('result-tree').textContent;backToGarage();return {training,tutorial,draws,text};
+      const stats=document.getElementById('result-stats').innerText,text=document.getElementById('result-tree').textContent;
+      backToGarage();return {training,tutorial,draws,stats,text};
     },{mode,won});
     assert.equal(result.training,practice);assert.equal(result.tutorial,mode==='tutorial');assert.deepEqual(result.draws,practice?[0,0]:[1,+won]);
-    const after=await saved();assert.deepEqual([after.SILVER-before.SILVER,after.XP-before.XP,after.GOLD-before.GOLD],[110,won?330:110,won?110:11]);
+    const after=await saved();
+    // The first team battle still has x2 boosters; only the 10% tree bonus multiplies the kill XP.
+    assert.deepEqual([after.SILVER-before.SILVER,after.XP-before.XP,after.GOLD-before.GOLD],practice?[0,0,0]:won?[660,2310,220]:[330,1210,11]);
     assert.equal(after.lifetimeWins, before.lifetimeWins + Number(won && !practice));
-    if(practice){assert.match(result.text,/контейнеры не выдаются/);assert.doesNotMatch(result.text,/получен|не выпал/i);}
-    else{inventory.ornament++;if(won)inventory['national-ussr']++;assert.match(result.text,/Получен ёлочный ларец/);}
+    assert.equal(after.totalBattles,before.totalBattles+1);assert.equal(after.lifetimeKills,before.lifetimeKills+1);
+    assert.match(result.stats,/Урон: 200/);assert.match(result.stats,/Фрагов: 1/);
+    if(practice){
+      assert.deepEqual(after.boosters,before.boosters);assert.match(result.text,/без наград/i);
+      assert.doesNotMatch(result.stats,/Серебро:|Опыт:|Золото:|Бустер/);assert.doesNotMatch(result.text,/получен|не выпал/i);
+    }else{
+      assert.deepEqual(after.boosters,{xp:0,silver:0,gold:0});inventory.ornament++;
+      if(won)inventory['national-ussr']++;assert.match(result.text,/Получен ёлочный ларец/);
+    }
     assert.deepEqual(after.inventory,inventory);before=after;
   }
-  await page.reload();assert.deepEqual((await saved()).inventory,inventory);
+  await page.reload();assert.deepEqual(await saved(),before);
 });

@@ -422,10 +422,12 @@ test('reference PC controls: relative orbit, independent hull, held turret, opti
   await page.keyboard.press('7');await page.waitForFunction(()=>CombatMechanics.smokeClouds.length>0 && !BattleView.stats().autoTarget);
   await centerPractice(page);await page.keyboard.press('2');assert.equal(await page.evaluate(()=>GameState.curShell),1);
   const hp=await page.evaluate(()=>{const p=GameState.player;p.hp=p.maxHp/2;return p.maxHp;});await page.keyboard.press('4');assert.equal(await page.evaluate(()=>GameState.player.hp),hp*.65);
+  const beforeReward=await saved(page); // the consumables used above are still paid for
   await lockedButton(page,true);await page.waitForFunction(()=>GameState.battleDmg>0,null,{timeout:30000});
   await page.locator('#result-screen.show').waitFor({timeout:30000});await lockedButton(page,false);assert.equal(await page.evaluate(()=>document.pointerLockElement),null);
   assert.equal(await page.locator('#result-title').innerText(),'ИТОГ ТРЕНИРОВКИ');assert.match(await page.locator('#result-stats').innerText(),/Фрагов: 1/);await click('В АНГАР');
-  const progress=await saved(page);assert.equal(progress.totalBattles,1);assert.equal(progress.GOLD,100);assert.equal(progress.lifetimeWins,0);assert.equal(progress.lifetimeKills,1);assert.ok(progress.XP>500);checkClean(progress);
+  const progress=await saved(page);assert.equal(progress.totalBattles,1);assert.equal(progress.lifetimeWins,0);assert.equal(progress.lifetimeKills,1);
+  assert.deepEqual([progress.GOLD,progress.SILVER,progress.XP],[beforeReward.GOLD,beforeReward.SILVER,beforeReward.XP]);checkClean(progress);
   assert.ok(!('units' in progress||'player' in progress));assert.equal(await page.evaluate(()=>BattleView.stats()),null);await page.reload();assert.equal((await saved(page)).GOLD,progress.GOLD);
 });
 

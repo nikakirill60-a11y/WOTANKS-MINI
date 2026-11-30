@@ -198,7 +198,7 @@ for (const fallback of [false,true]) test('two registered browsers share a sorti
   }
   for(const p of [a,b])assert.equal(await p.locator('#result-title').innerText(),'ПОБЕДА!');
   assert.equal(await a.evaluate(()=>GameState.battleKills),0);assert.equal(await b.evaluate(()=>GameState.battleKills),1);assert.ok(await b.evaluate(()=>GameState.battleDmg>=90));
-  assert.equal(await b.evaluate(()=>GameState.totalBattles),1);assert.equal(await a.evaluate(()=>GameState.totalBattles),1);
+  for(const p of [a,b]) assert.deepEqual(await p.evaluate(()=>[GameState.totalBattles,GameState.lifetimeWins]),[1,1]);
   const income=await Promise.all([a,b].map((p,i)=>p.evaluate(([xp,gold])=>[GameState.XP-xp, GameState.GOLD-gold, GameState.inventory.ornament||0],balances[i])));
   assert.deepEqual(await Promise.all([a,b].map(p=>p.evaluate(()=>Object.entries(GameState.inventory).filter(([id])=>id.startsWith('national-'))))),[[[fallback?'national-ussr':'national-france',1]],[['national-usa',1]]]);
   assert.deepEqual(income,[[300,100,0],[880+550*targetTier,110,1]]);

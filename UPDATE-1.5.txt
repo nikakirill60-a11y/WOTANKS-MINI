@@ -1,6 +1,5 @@
 CITY TANKS 1.5 — Рулетка 907 · Полевой атлас
 Играть: https://wotanks-mini.vercel.app/
-Полная офлайн-версия: https://wotanks-mini.vercel.app/CITY-TANKS.zip
 Трейлер «Полевой атлас» (2:29): https://wotanks-mini.vercel.app/CITY-TANKS-1.5-TRAILER.mp4
 На новой заставке Северного депо — САУ «Объект 261».
 

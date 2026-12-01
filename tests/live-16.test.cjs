@@ -1,5 +1,6 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {randomUUID} = require('node:crypto');
+const fs = require('node:fs'), path = require('node:path');
 const {openGame} = require('./winter-harness.cjs'), {bridge} = require('./fixtures/referral-db.cjs'), {service} = require('./account-service.cjs');
 const local = 'ct_progress_v1', preview = 'ct_progress_16_preview';
 const active = p => p.waitForFunction(() => Accounts.active && !Accounts.switching);
@@ -15,16 +16,28 @@ async function account(p) {
   assert.ok(await p.locator('#cloud-profile').isVisible());
 }
 
+test('site release: no game archive on disk or in the public receipt; the trailer stays available', () => {
+  const dir=path.dirname(path.resolve(process.env.CITY_TANKS_INDEX || path.join(__dirname,'../dist/index.html')));
+  const archives=fs.readdirSync(dir,{recursive:true}).filter(name=>/\.zip$/i.test(name));
+  assert.deepEqual(archives.sort(),['CITY-TANKS-1.3-TRAILER.zip','CITY-TANKS-TRAILER.zip']);
+  const {files}=JSON.parse(fs.readFileSync(path.join(dir,'release.json'),'utf8'));
+  assert.ok(!files.some(f=>/\.zip$/i.test(f.path)));
+  assert.ok(files.some(f=>f.path==='CITY-TANKS-1.6-TRAILER.mp4' && fs.statSync(path.join(dir,f.path)).size===f.bytes));
+});
+
 test('production gate: old guest keeps fleet, equipment, balance and research; preview data is never imported or overwritten', async t => {
   const old = {owned:['MS1','TAS'], selected:'TAS', researched:['MS1','TAS'], modules:{TAS:['optics']}, GOLD:87, SILVER:7654, XP:98, usedPromos:['BOB'], lifetimeWins:21};
   const {page:p, saved} = await openGame(t,{seed:old, enterGuest:false, mobile:true});
   await p.evaluate(k=>{localStorage.setItem(k,'{"GOLD":12000}'); sessionStorage.setItem('ct_guest_tab_16_preview','1');}, preview);
   await p.reload(); await p.locator('#entry-guest:enabled').waitFor();
   assert.equal(await p.evaluate(()=>[document.documentElement.dataset.channel,PREVIEW_16,LOCAL_SAVE_KEY].join('/')), 'production/false/ct_progress_v1');
-  assert.deepEqual(await saved(), old); assert.ok(await p.getByRole('link',{name:'Скачать ZIP'}).isVisible());
+  assert.deepEqual(await saved(), old); assert.equal(await p.locator('a[href*=".zip" i]').count(),0);
+  assert.ok(await p.locator('#entry-film').isVisible());
   assert.doesNotMatch(await p.locator('#entry-screen').innerText(), /ПРЕДПРОСМОТР/);
   await p.locator('#entry-register').click(); assert.match(await p.locator('#account-intro').innerText(), /облачн/);
   await p.locator('#account-back').click(); await p.locator('#entry-guest').click(); await tank(p);
+  assert.equal(await p.locator('a[href*=".zip" i]').count(),0);
+  assert.ok(await p.locator('.station-footer a[href$="TRAILER.mp4"]').isVisible());
   const s = await saved(); assert.deepEqual([s.owned,s.selected,s.modules,s.researched,s.GOLD,s.SILVER,s.XP,s.lifetimeWins,s.usedPromos],
     [old.owned,'TAS',old.modules,['MS1','TAS44'],87,7654,98,21,['BOB']]);
   assert.equal(s.fieldStores.ap,12); assert.equal(s.appearance.badge,'badge-chevron');

@@ -464,7 +464,7 @@ test('landscape deck shows vehicle artwork and the original depot badge; service
   const h = await p.locator('.tank-slot.selected .slot-bg').evaluate((e) => e.getBoundingClientRect().height);
   assert.ok(h >= 44, `landscape vehicle card height ${h}`);
   await click(p, '[data-desk="services-desk"]');
-  assert.equal(await p.locator('#services-desk a[href="CITY-TANKS.zip"], #services-desk a[href="UPDATE-1.6.txt"]').count(), 0);
+  assert.equal(await p.locator('a[href*=".zip" i], #services-desk a[href="UPDATE-1.6.txt"]').count(), 0);
   assert.equal(await p.locator('.command-brand b').innerText(), 'CITY TANKS');
   assert.ok(await p.locator('#rail-home img').evaluate(async img => {
     await img.decode(); return img.naturalWidth > 0 && img.src === document.querySelector('link[rel="icon"]').href;

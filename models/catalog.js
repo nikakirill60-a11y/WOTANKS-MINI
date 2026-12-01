@@ -1,12 +1,55 @@
 // Each route starts at I and ends at its last supplied tier; forks reuse their entire shared prefix. Alpha is the TOTAL
 // damage of a full load; mag counts sequential rounds, salvo counts simultaneous barrels.
 const RESEARCH_XP = Object.freeze([0,150,350,1500,4000,8000,25000,60000,120000,195000]);
+// Nominal primary gun (mm) used by the offline mixer. The original individual viewers
+// name the selected bore; on exports with placeholder/absent calibre, this is a MINI
+// sound-design choice. Never derive it from penetration, total clip damage or upgrades.
+// New British records carry their mm in the row. This field has no combat/economy effect.
+const LEGACY_GUN_MM = Object.freeze(Object.fromEntries([
+  [7.7,'BOB_SEMPLE'],
+  [7.92,'PZIC NAT020'],
+  [20,'PZII PZ-II-J NAT001 NAT021'],
+  [25,'NAT095'],
+  [30,'LUCHS LEOPARD'],
+  [37,'MS1 T46 BT2 LTR PZ35T PZ38T T1C T2MEDIUM M2MEDIUM M2LT M3ST STRVFM21 STRVM38 STRVM40L PVLVV42 V440 R-OTSU HA-GO FT H35 NAT039 NAT040 NAT057 NAT058 NAT059 NAT076 NAT078 NAT079 NAT096 NAT097 NAT098'],
+  [40,'TOLDI1 TOLDI3 TURAN1'],
+  [45,'T26 BT7 T50 NAT002 NAT003 NAT004'],
+  [47,'CHI-HA FT-AC D1 D2 B1 AMX-38 NAT077'],
+  [50,'PZJAG1 NAT022 NAT023 NAT024'],
+  [57,'A43 SU76M CHI-HE I-GOCHI-RO UE-57 NAT114 NAT080 NAT102'],
+  [75,'VK2801 MARDER38 STUG3G PZIVD PZIVH VK3002M PANTHER VK-3001-D M3LEE M4SHERMAN ARES-75 M5ST M24 T18 T40 LAGO STRVM42 STRV74 IKV72 TURAN2 TURAN3 TAS CHI-NU CHI-TO CHI-RI TYPE-91 TYPE-95 SAU-40 AMX-40 AMX-12-T AMX-13-75 B-C-12-T AMD178B HOTCHKISSEBR AMX13M24 RENAULTFT75BS NAT025 NAT026 NAT030 NAT041 NAT042 NAT061 NAT062 NAT063 NAT091 NAT099 NAT100 NAT103'],
+  [76,'T28_USSR A20 T34 MT25 M4A3E8 T67 M4A3E2 T71DA'],
+  [76.2,'AT1 SU18 SU26 MARDER2 T1HEAVY T37 T71CMCD M41 T82 WOLVERINE M8A1 HELLCAT-V NAT005 NAT043 NAT056 NAT101 KV13_PT'],
+  [84,'NAT064 NAT065 NAT073'],
+  [85,'KV1 T3485 T43 LTG LTTB SU85B SU85 ARES-85 NAT009 NAT019'],
+  [88,'PZSFL4C NASHORN JGPZIV VK3001P TIGERP VK-4502-A PANTHERII VK-3002-D VK3601H TIGERI NAT027 NAT029 NAT092'],
+  [90,'SPIC HWK12 RU251 INDIEN-PZ T20 PERSHING T69 ARES-90 M6 PAWLACK MIIY JACKSON HELLCAT T252 IKV65 IKV90 STA-1 B25-021 S35-CA ARL-V39 BDR-G1-B ARL-44 AMX-M4-45 AMX-ELC-BIS AMX1390 LYNX6X6 EBR90 STA2 NAT037 NAT038 NAT044 NAT045 NAT053 NAT083 NAT104 NAT105 NAT110 B25-003 B25-005'],
+  [100,'IS-2-II KV-4F KV-4M T44 T54 OBJ140 OBJ416 OBJ430II K91 T54L T100LT SU-100M1 T54A T55A T55AM1 AMX-AC-46 AMX-50-100 AMX-65-T B-C-25-T-AP T62A NAT012 NAT014 NAT017 NAT106 NAT112 B25-001 B25-002'],
+  [105,'RHMPZW HETZER JAGDP STUG3B E50 E50M LEOPARD-PT-A LEOPARD-1 TIGERII PZ-55 VPZ-57 KPZ-67 WESPE PZSFLIVB M46PATTON M48PATTON T54E1 T29 T32 MIIIY T25-AT LEO EMIL1 SAV43 IKV103 UDES03 STRV1030 STRV103B B25-013 B25-014 B25-016 TYPE-61 STB-1 MITSU-108 O-I O-NI O-HO B25-022 B25-023 B-C-25-T AMX13105 EBR105 ERAC105 PROJETLOUIS PROJETMURAT LORRAINE39LAM AMX105AM47 AMX13105AM50 GPZ LOWE STRVS1 NAT028 NAT032 NAT033 NAT036 NAT046 NAT047 NAT048 NAT051 NAT054 NAT066 NAT068 NAT069 NAT070 NAT071 NAT072 NAT074 NAT081 NAT084 NAT085 NAT086 NAT088 NAT107 NAT108 NAT109 NAT111 NAT113 B25-004 B25-007 B25-009'],
+  [107,'T150 A44 NAT010'],
+  [114,'BT42'],
+  [120,'T57HEAVY M103 T110E5 MVIY MVY T28-US T28-PROTOTYPE EMIL2 KRANVAGN B25-015 B25-024 B25-025 AMX-AC-48 FOCH AMX-50-120 AMX-50-B AMX-M4-51 TL7 T34HEAVY TL7OLEN NAT050 NAT052 NAT055 NAT067 NAT075 NAT093'],
+  [122,'KV1S IS IS3 OBJ257 T-10 IS-M IS-3-II ST-II KV3 KV4 STI IS4 OBJ430 OBJ430U SU100 SU-101 SU-122-54 SU122A SU122 IS6 NAT008 NAT011 NAT013 NAT016 B25-006 B25-008'],
+  [127,'NAT094'],
+  [128,'STEMIL RHMBWT WTPZ4 WTE100 FERDINAND JAGDTIGER VK10001P MAUSCHEN MAUS VK-4502-B PZKPFW-VII E75 JPANTHERII NAT031 NAT034 NAT035 B25-011 B25-012'],
+  [130,'IS7 OBJ-277 OBJ-705 KV-90 TET-100 OBJ-263 OBJ-263-X SU8 AMX-M4-54 NAT007 NAT018 NAT089'],
+  [140,'TYPE-4-H TYPE-5-H'],
+  [150,'GRILLE15 STUIG33 BRUMMBAER STURMPANZER2 VK-7201-K E100 BISON GRILLE-SPG HUMMEL GWPANTHER B25-017'],
+  [152,'OBJ-705A SU152 ISU152 OBJ704 OBJ268 OBJ-2684 SU5 SUD15 ISU2SH T49 SHERIDAN NAT006 NAT049 NAT090'],
+  [155,'T95 T110E3 T30 T110E4 B25-018 B25-019 B25-020 FOCH-155 AMX13F3AM LORRAINE15550 LORRAINE15551 BC15555 BC15558'],
+  [170,'JGPZE100 B25-010'],
+  [180,'OBJ261 OBJ261V4'],
+  [203,'S51 SU14-2 OBJ212 OBJ715G'],
+  [210,'STURMTIGERP GWTIGERP GWTIGER GWE100'],
+  [305,'BAER'],
+  [380,'STURMTIGER']
+].flatMap(([mm,ids])=>ids.split(' ').map(id=>[id,mm]))));
 function defineLine(nat, rows, prefix = []) {
   const line = [...prefix];
   for (const [id,n,cls,model,hp,alpha,reload,pen,armor,turretArmor,speed,s,vr,camo,extra] of rows) {
     const i = line.length;
     line.push(Object.freeze({id,n,nat,tier:i+1,parent:line[i-1]?.id,cls,xp:RESEARCH_XP[i],
-      file:model+'.mesh.js',thumbnail:model+'.webp',hp,alpha,reload,pen,armor,turretArmor,speed,s,vr,camo,...extra}));
+      file:model+'.mesh.js',thumbnail:model+'.webp',hp,alpha,reload,pen,armor,turretArmor,speed,s,vr,camo,caliberMm:LEGACY_GUN_MM[id],...extra}));
   }
   return Object.freeze(line);
 }
@@ -253,8 +296,7 @@ const SWEDISH_TD_BRANCH=defineLine('sweden',[
   ['STRV1030','Strv 103-0','td','strv-103-0',1500,390,7400,295,40,null,50,1,380,.34,{yawLimits:[0,0],minPitch:-11,maxPitch:11,stance:'hull'}],
   ['STRV103B','Strv 103B','td','strv-103b',1800,390,6500,308,40,null,50,1.04,395,.33,{yawLimits:[0,0],minPitch:-11,maxPitch:11,stance:'hull'}]
 ],SWEDISH_BRANCH.slice(0,1));
-// Hungary has its own free root. Display names/armour follow the supplied I–X sheet;
-// the 44M Tas export has a fixed superstructure and a limited gun, not a moving turret.
+// Hungary has its own free root. The turreted VII has a new identity; TAS remains the original casemate in old saves.
 const HUNGARIAN_BRANCH = defineLine('hungary', [
   ['V440','Straussler V-4','lt','straussler-v4-40',115, 35,2200, 38, 13, 13,35, .66,270,.33,{minPitch:-8,maxPitch:15}],
   ['TOLDI1','38M Toldi I','lt','toldi-i',          165, 80,4000, 45, 13, 13,50, .72,285,.33,{mag:4,clipMs:500,weapon:'drum',minPitch:-9,maxPitch:20}],
@@ -262,7 +304,7 @@ const HUNGARIAN_BRANCH = defineLine('hungary', [
   ['TURAN1','40M Turán I','mt','turan-i',          390, 60,2500, 85, 50, 50,47, .86,320,.27,{minPitch:-8,maxPitch:15}],
   ['TURAN2','41M Turán II','mt','turan-ii',        580,140,4400,105, 60, 60,43, .90,335,.24,{minPitch:-8,maxPitch:15}],
   ['TURAN3','43M Turán III','mt','turan-iii',      820,145,3900,145, 80, 80,43, .96,345,.23,{minPitch:-8,maxPitch:15}],
-  ['TAS','44M Tas','td','tas',                    1180,220,5600,190,120,120,45,1.00,355,.28,{yawLimits:[-10,10],minPitch:-8,maxPitch:12}],
+  ['TAS44','44M Tas','mt','44m-tas',              1180,220,5600,190,120,120,45,1.00,355,.24,{caliberMm:75,minPitch:-8,maxPitch:15}],
   ['T54A','T-54A','mt','t-54a',                   1380,280,6800,200,100,200,50,1.04,370,.22,{minPitch:-6,maxPitch:17}],
   ['T55A','T-55A','mt','t-55a',                   1680,320,6800,225,100,205,50,1.07,385,.22,{minPitch:-6,maxPitch:17}],
   ['T55AM1','T-55AM','mt','t-55am-1',            2000,330,5900,262,160,250,50,1.10,395,.21,{minPitch:-6,maxPitch:17}]
@@ -447,8 +489,125 @@ const GERMAN_GWE100_BRANCH = defineLine('germany', [
   ['GWTIGER','G.W. Tiger','spg','gw-tiger',                510,920,37000,62, 30,null,40,1.22,340,.13,SPG_MOUNT],
   ['GWE100','G.W. E 100','spg','gw-e-100',                 600,950,34000,65, 80,null,38,1.28,350,.12,SPG_MOUNT]
 ], GERMAN_BRANCH.slice(0,1));
+// Batch25: a dash across a sheet row means the *existing* vehicle, not zero stats or a new save ID.
+const BATCH25_TURRET = Object.freeze({minPitch:-10,maxPitch:20});
+const SWEDISH_UDES_BRANCH = defineLine('sweden', [
+  ['B25-013','UDES 14 Alt 5','mt','batch25-013',1300,360,9200,217, 40, 60,55,1.00,370,.24,BATCH25_TURRET],
+  ['B25-014','UDES 16','mt','batch25-014',      1650,390,8600,234, 70,160,50,1.03,385,.23,BATCH25_TURRET],
+  ['B25-015','UDES 15/16','mt','batch25-015',   1950,440,8800,254,100,220,50,1.07,395,.22,BATCH25_TURRET]
+], SWEDISH_BRANCH.slice(0,7));
+const SWEDISH_VK155_BRANCH = defineLine('sweden', [
+  ['B25-016','Sav LS-46','spg','batch25-016',      480,450,16000,110,35,null,45,.91,310,.23,SPG_MOUNT],
+  ['B25-017','Kanonvagn fm/49','spg','batch25-017',650,550,18000,160,50,null,45,.98,320,.22,SPG_MOUNT],
+  ['B25-018','AKV60 Utkast 1','spg','batch25-018',850,440*2,22000,268,30,null,45,1.01,330,.21,{...SPG_MOUNT,weapon:'drum',mag:2,clipMs:3000}],
+  ['B25-019','AKV 151','spg','batch25-019',      1050,530*2,25000,315,40,null,42,1.03,340,.19,{...SPG_MOUNT,weapon:'drum',mag:2,clipMs:3000}],
+  ['B25-020','VK 155 Projekt','spg','batch25-020',1250,530*2,28000,330,50,null,40,1.06,350,.18,{...SPG_MOUNT,weapon:'drum',mag:2,clipMs:3000}]
+], [...SWEDISH_BRANCH.slice(0,3), ...SWEDISH_TD_BRANCH.slice(3,5)]);
+const JAPANESE_TYPE71_BRANCH = defineLine('japan', [
+  ['B25-021','Type 3 Ju-Nu','ht','batch25-021',1000,240,7200,155,110,130,35,1.03,320,.13,BATCH25_TURRET],
+  ['B25-022','Type 4 Ju-To','ht','batch25-022',1380,320,8800,195,130,160,35,1.05,340,.12,BATCH25_TURRET],
+  ['B25-023','Type 57','ht','batch25-023',     1600,360,9200,225,130,240,38,1.09,355,.10,BATCH25_TURRET],
+  ['B25-024','Type 68','ht','batch25-024',     1950,400,9600,252,145,260,38,1.11,375,.09,BATCH25_TURRET],
+  ['B25-025','Type 71','ht','batch25-025',     2350,400,8600,258,160,280,40,1.13,390,.08,BATCH25_TURRET]
+], JAPANESE_HEAVY_BRANCH.slice(0,5));
+// The ten supplied British routes share actual vehicle records. Rows are archive serial, name,
+// class, HP, total damage per load, full reload ms, penetration, hull/turret, km/h, audio bore mm.
+function britishLine(rows, prefix=[]) {
+  const specs=rows.map(([serial,n,cls,hp,alpha,reload,pen,hull,turret,speed,caliberMm,extra],i)=>{
+    const key=String(serial).padStart(3,'0'), tier=prefix.length+i+1;
+    const size=({lt:.70,mt:.80,ht:.98,td:.88})[cls]+tier*.018;
+    return ['GB-'+key,n,cls,'british-'+key,hp,alpha,reload,pen,hull,turret,speed,size,270+12*tier,
+      ({lt:.32,mt:.22,ht:.10,td:.27})[cls],{minPitch:-10,maxPitch:20,caliberMm,...(turret===null && {yawLimits:[-10,10]}),...extra}];
+  });
+  return defineLine('uk',specs,prefix);
+}
+const UK_MANTICORE = britishLine([
+  [1,'Vickers Medium Mk. I','mt',125,40,2400,40,8,8,24,47],
+  [2,'Cruiser Mk. I','lt',170,45,2200,55,14,14,40,40],
+  [3,'Cruiser Mk. III','lt',250,45,2000,64,14,14,48,40],
+  [4,'Cruiser Mk. IV','lt',350,45*2,3600,64,30,30,48,40,{mag:2,clipMs:330}],
+  [5,'Covenanter','lt',500,50*2,3400,75,30,30,50,40,{mag:2,clipMs:330}],
+  [6,'Crusader','lt',650,75,2400,110,40,49,44,57],
+  [7,'Setter','lt',840,135,4600,145,20,25,62,75],
+  [8,'LHMTV','lt',1050,230,7200,226,20,25,68,85],
+  [9,'GSOR 3301 AVR FS','lt',1300,240,6800,232,25,30,68,90],
+  [10,'Manticore','lt',1550,390,10500,248,30,40,68,105]
+]);
+const UK_VICKERS = britishLine([
+  [11,'Comet','mt',1100,150,3600,158,76,102,51,77],
+  [12,'FV301','lt',1150,190,4600,210,40,60,65,83.4],
+  [13,'Vickers Cruiser','lt',1400,350,7800,235,50,70,65,105],
+  [14,'Vickers Light 105','lt',1650,350,6800,245,60,80,65,105]
+], UK_MANTICORE.slice(0,6));
+const UK_CROMWELL = britishLine([
+  [15,'Cavalier','mt',580,110,3200,110,64,64,40,75],
+  [16,'Cromwell','mt',780,135,3400,145,64,76,64,75]
+], UK_MANTICORE.slice(0,4));
+const UK_CENTURION = britishLine([
+  [17,'Centurion Mk. I','mt',1400,230,5600,226,76,254,50,83.4],
+  [18,'Centurion Mk. 7/1','mt',1700,390,8600,268,121,254,50,105],
+  [19,'Centurion Action X','mt',2000,390,7000,268,121,254,53,105]
+], [...UK_CROMWELL, UK_VICKERS[6]]);
+const UK_FV4202 = britishLine([
+  [20,'FV4202','mt',1950,350,6200,255,121,200,50,105]
+], UK_CENTURION.slice(0,9));
+const UK_CONCEPT = britishLine([
+  [21,'AEC Armoured Car','mt',490,75,2600,110,30,57,65,57],
+  [22,'Staghound Mk. III','mt',690,135,3800,145,22,76,65,75],
+  [23,'FSV Scheme A','mt',980,180,4800,175,25,30,65,75],
+  [24,'Saladin','mt',1250,250,6400,212,32,32,65,90],
+  [25,'GSOR 1006/7','mt',1550,390,8800,248,40,40,65,105],
+  [26,'Concept No. 5','mt',1850,430,8600,260,50,50,66,110]
+], UK_MANTICORE.slice(0,4));
+const UK_CONQUEROR = britishLine([
+  [27,'Vickers Medium Mk. II','mt',185,45,2400,48,14,14,24,47],
+  [28,'Vickers Medium Mk. III','mt',280,55,2500,62,14,14,48,57],
+  [29,'Matilda','mt',420,55,2000,121,75,75,24,40],
+  [30,'Churchill I','ht',720,135,4200,145,102,89,26,75],
+  [31,'Churchill VII','ht',1050,140,4000,148,152,152,20,77],
+  [32,'Black Prince','ht',1450,150,3800,171,152,240,20,76.2],
+  [33,'Caernarvon','ht',1600,280,5800,220,130,254,34,94],
+  [34,'Conqueror','ht',1950,400,8800,259,152,254,34,120],
+  [35,'Super Conqueror','ht',2400,400,7600,259,152,279,34,120]
+], UK_MANTICORE.slice(0,1));
+const UK_FV215B = britishLine([
+  [36,'FV215b','ht',2500,400,7200,259,152,254,34,120]
+], UK_CONQUEROR.slice(0,9));
+const UK_CANOPENER = britishLine([
+  [37,'FV224 Chopper','ht',1380,230*2,13000,205,140,220,34,83.4,{salvo:2}],
+  [38,'FV227 Conceiver','ht',1600,300*2,15500,225,152,254,34,94,{salvo:2}],
+  [39,'FV229 Contender','ht',1950,380*2,18000,255,152,270,35,105,{salvo:2}],
+  [40,'FV230 Canopener','ht',2400,420*2,18500,260,160,290,35,120,{salvo:2}]
+], UK_CONQUEROR.slice(0,6));
+const UK_BADGER = britishLine([
+  [41,'Universal Carrier 2-pdr','td',135,45,2000,64,10,null,48,40],
+  [42,'Valentine AT','td',195,110,4000,95,60,null,24,57],
+  [43,'Alecto','td',300,110,3500,110,10,null,50,57],
+  [44,'AT 2','td',560,75,2100,110,203,null,20,57],
+  [45,'AT 8','td',800,150,3800,171,203,null,20,76.2],
+  [46,'AT 7','td',1050,230,4800,226,203,null,20,83.4],
+  [47,'AT 15','td',1450,230,4200,226,229,null,20,83.4],
+  [48,'Tortoise','td',2000,400,6400,259,229,null,20,120],
+  [49,'FV217 Badger','td',2100,480,7200,272,305,null,30,123]
+], UK_MANTICORE.slice(0,1));
+const UK_FV4005 = britishLine([
+  [50,'Archer','td',450,150,4200,171,20,null,32,76.2],
+  [51,'Achilles','td',650,150,3800,171,63,63,48,76.2],
+  [52,'Challenger','td',900,280,6800,220,63,63,52,94],
+  [53,'Charioteer','td',1150,390,8200,268,64,30,52,105],
+  [54,'FV4004 Conway','td',1550,600,12500,260,132,132,35,139.7],
+  [55,'FV4005 Stage II','td',1850,1150,24000,230,76,14,35,183,{yawLimits:[-90,90]}]
+], UK_BADGER.slice(0,4));
 function nationTree(number,title,...routes) {
-  return Object.freeze({number,title,routes:Object.freeze(routes),tanks:Object.freeze([...new Set(routes.flat())])});
+  // A route can join an existing line (Strv m/40L → Sav m/43). Either predecessor
+  // unlocks that same node. Keep t.parent as the canonical ancestry for legacy saves.
+  const parents = {};
+  for (const route of routes) for (let i=1; i<route.length; i++) {
+    const from = parents[route[i].id] ??= [], id = route[i-1].id;
+    if (!from.includes(id)) from.push(id);
+  }
+  Object.values(parents).forEach(Object.freeze);
+  return Object.freeze({number,title,routes:Object.freeze(routes),tanks:Object.freeze([...new Set(routes.flat())]),parents:Object.freeze(parents)});
 }
 const BRANCHES = Object.freeze({
   ussr: nationTree('01','ИС-7, ИС-4, СТ-II и другие ветки СССР',
@@ -462,25 +621,31 @@ const BRANCHES = Object.freeze({
   usa: nationTree('03','M48 Patton, T110E3, T110E4, Ares 90 и другие ветки США',
     US_BRANCH, US_T57_BRANCH, US_ARES_BRANCH, US_T110E5_BRANCH, US_YOH_BRANCH, US_SHERIDAN_BRANCH,
     US_E3_BRANCH, US_E4_BRANCH),
-  sweden: nationTree('04','Kranvagn и Strv 103B',SWEDISH_BRANCH,SWEDISH_TD_BRANCH),
+  sweden: nationTree('04','Kranvagn, Strv 103B, UDES 15/16 и VK 155 Projekt',
+    SWEDISH_BRANCH,SWEDISH_TD_BRANCH,SWEDISH_UDES_BRANCH,SWEDISH_VK155_BRANCH),
   hungary: nationTree('05','Путь к танку: T-55AM',HUNGARIAN_BRANCH),
-  japan: nationTree('06','STB-1 и Type 5 Heavy',JAPANESE_MEDIUM_BRANCH,JAPANESE_HEAVY_BRANCH),
+  japan: nationTree('06','STB-1, Type 5 Heavy и Type 71',
+    JAPANESE_MEDIUM_BRANCH,JAPANESE_HEAVY_BRANCH,JAPANESE_TYPE71_BRANCH),
   france: nationTree('07','Франция · восемь веток от Renault FT',
     FRENCH_TD_BRANCH, FRENCH_50B_BRANCH, FRENCH_M454_BRANCH, FRENCH_BATCHAT_BRANCH,
-    FRENCH_13_105_BRANCH, FRENCH_EBR_BRANCH, FRENCH_MURAT_BRANCH, FRENCH_155_BRANCH)
+    FRENCH_13_105_BRANCH, FRENCH_EBR_BRANCH, FRENCH_MURAT_BRANCH, FRENCH_155_BRANCH),
+  uk: nationTree('08','Британия · десять веток от Vickers Medium Mk. I',
+    UK_MANTICORE, UK_VICKERS, UK_CENTURION, UK_FV4202, UK_CONCEPT, UK_CONQUEROR, UK_FV215B, UK_CANOPENER, UK_BADGER, UK_FV4005)
 });
 const PLAYABLE_NATIONS = Object.freeze(Object.keys(BRANCHES));
 // Specials share the same arcade visibility/scale defaults, regardless of acquisition.
 function specialVehicle(spec) {
   const {cls,tier}=spec;
-  return Object.freeze({s:({lt:.86,mt:1,ht:1.12,td:1.04})[cls],vr:300+8*tier,camo:({lt:.32,mt:.22,ht:.09,td:.28})[cls],...spec});
+  return Object.freeze({caliberMm:LEGACY_GUN_MM[spec.id],s:({lt:.86,mt:1,ht:1.12,td:1.04})[cls],vr:300+8*tier,camo:({lt:.32,mt:.22,ht:.09,td:.28})[cls],...spec});
 }
-// National supply series. Serial numbers are the permanent keys in batch114; gaps have no verified mesh.
+// Serials are local to each supplied archive; never reuse an older tank's save ID or model filename.
+const UK_SUPPLY_KEYS = Object.freeze({id:'GBS-', file:'british-special-'});
 // Input damage below is per projectile. The catalogue stores total clip/salvo alpha; Tank uses shotDamage().
-function nationalSeries(nat, source, rows) {
+function nationalSeries(nat, source, rows, keys = {id:'NAT', file:'national-'}) {
   return rows.map(([serial,n,cls,tier,hp,shot,reload,pen,armor,turretArmor,speed,extra={}]) => {
-    const key=String(serial).padStart(3,'0'), slug='national-'+key;
-    return specialVehicle({id:'NAT'+key,n,nat,source,cls,tier,hp,alpha:shot*(extra.mag||extra.salvo||1),reload,pen,armor,turretArmor,speed,
+    const key=String(serial).padStart(3,'0');
+    const [id,slug]=Array.isArray(serial)?serial:[keys.id+key,keys.file+key];
+    return specialVehicle({id,n,nat,source,cls,tier,hp,alpha:shot*(extra.mag||extra.salvo||1),reload,pen,armor,turretArmor,speed,
       file:slug+'.mesh.js',thumbnail:slug+'.webp',
       minPitch:-10,maxPitch:20, ...(turretArmor===null ? {yawLimits:[-10,10]} : {}), ...(source==='premium' ? {price:900*tier} : {supplyBox:'national-'+nat}), ...extra});
   });
@@ -619,8 +784,61 @@ const NATIONAL_TANKS = Object.freeze([
     [111,'Bat.-Châtillon Bourrasque','mt',8,1250,360,18000,190,40,40,62,{mag:2,clipMs:2000,weapon:'drum'}],
     [112,'Somua SM','ht',8,1450,300,30000,232,140,120,37,{oscillating:true,mag:5,clipMs:2250,weapon:'drum'}],
     [113,"AMX Canon d'assaut 105",'td',8,1150,390,8400,260,100,null,55]
-  ])
+  ]),
+  // Named exports rather than numbered viewers. Keep the old TAS key, equipment and casemate mesh together.
+  ...nationalSeries('hungary','collection',[
+    [['CSABA','39m-csaba'],'Csaba','lt',2,155,20,3600,45,13,13,65,{caliberMm:20,mag:4,clipMs:150,weapon:'machinegun'}],
+    [['NIMROD','40m-nimrod'],'Nimród','lt',3,230,45,5200,72,13,28,50,{caliberMm:40,mag:3,clipMs:350,weapon:'drum'}],
+    [['ZRINYI2','43m-zrinyi-ii'],'43M Zrínyi II','td',5,500,280,8600,120,75,null,43,{caliberMm:105}],
+    [['TAS','tas'],'44M Tas Rohamlöveg','td',7,950,240,5400,203,120,null,45,{s:1,vr:355,camo:.28,minPitch:-8,maxPitch:12}]
+  ]),
+  // british-tank-viewers-19.zip: rows 1–15 belong only to the UK crate;
+  // 16–19 participate in the premium rotation. The GB-001…055 research line is unchanged.
+  ...nationalSeries('uk','collection',[
+    [1,'Light Mk. VIC','lt',2,160,12,4500,42,14,14,48,{caliberMm:15,mag:8,clipMs:130,weapon:'machinegun'}],
+    [2,'AC 1 Sentinel','mt',4,390,55,2100,110,65,65,48,{caliberMm:40}],
+    [3,'Valentine','lt',4,370,75,2600,110,60,65,24,{caliberMm:57}],
+    [4,'Excelsior','ht',5,730,110,3100,110,114,114,38,{caliberMm:75}],
+    [5,'Matilda Black Prince','mt',5,590,75,2100,110,75,75,22,{caliberMm:57}],
+    [6,'Sherman Firefly','mt',6,760,150,3700,171,51,76,40,{caliberMm:76.2}],
+    [7,'TOG II*','ht',6,1550,150,3800,171,76,76,14,{caliberMm:76.2}],
+    [8,'AT 15A','td',7,1150,150,3400,171,229,null,20,{caliberMm:76.2}],
+    [9,'FV201 (A45)','ht',7,1400,150,3600,171,152,152,31,{caliberMm:76.2}],
+    [10,'Turtle Mk. I','td',8,1450,330,6000,240,254,null,20,{caliberMm:114}],
+    [11,'Chimera','mt',8,1450,440,11500,218,114,203,50,{caliberMm:127}],
+    [12,'Charlemagne','ht',8,1550,440,12000,220,152,254,35,{caliberMm:120}],
+    [13,'Cobra','mt',9,1750,490,40000,210,120,210,45,{caliberMm:120,mag:4,clipMs:1500,weapon:'drum',oscillating:true}],
+    [14,'Chieftain Mk. 6','ht',10,2300,400,7600,259,127,254,42,{caliberMm:120}],
+    [15,'FV215b (183)','td',10,1950,1150,25000,230,152,254,34,{caliberMm:183,yawLimits:[-45,45]}]
+  ],UK_SUPPLY_KEYS),
+  ...nationalSeries('uk','premium',[
+    [16,'Centurion Mk. 5/1 RAAC','mt',8,1420,230,5600,226,121,254,50,{caliberMm:83.4}],
+    [17,'Caernarvon Action X','ht',8,1600,230,4800,226,130,254,36,{caliberMm:83.4}],
+    [18,'Caliban','ht',8,1500,650,28000,180,150,250,33,{caliberMm:152.4,mag:2,clipMs:3750,weapon:'drum',oscillating:true}],
+    [19,'GSOR 1008','td',8,1100,320,30000,226,76,152,60,{caliberMm:105,mag:4,clipMs:2000,weapon:'drum',oscillating:true}]
+  ],UK_SUPPLY_KEYS)
 ]);
+// The golden coffer alone issues these twelve permanent collectors. Separate keys even for
+// variants of a listed vehicle: owning a Tiger II is not owning the golden Tiger II.
+const GOLDEN_TANKS = Object.freeze([
+  // Archive serial, name, country, class, tier, HP, damage per round, full reload (ms), pen, hull, turret, speed, loadout.
+  [1,'Type 59 G','china','mt',8,1350,250,6600,190,100,200,56],
+  [2,'Type 59 First Warrior','china','mt',8,1350,250,6600,190,100,200,56],
+  [3,'Mars','italy','mt',8,1400,240,18000,212,60,80,55,{mag:3,clipMs:2000,weapon:'drum'}],
+  [4,'Tiger II Gold','germany','ht',8,1650,360,9200,225,150,185,38],
+  [5,'T26E4 Gold','usa','mt',8,1500,240,6200,202,140,180,40],
+  [6,'WZ-111 Qilin','china','ht',10,2300,490,10800,250,140,250,50],
+  [7,'Monkey King','china','mt',10,1950,390,7400,261,120,240,55],
+  [8,'113 Beijing Opera','china','ht',10,2350,440,9500,249,120,240,50],
+  [9,'Triumphant','uk','mt',10,2000,390,7200,268,120,254,53],
+  [10,'Jagdpanzer E 100 Gold','germany','td',10,2200,1050,22000,299,250,null,30,{yawLimits:[-10,10]}],
+  [11,'WT auf E 100 Phönix','germany','td',10,2000,520,40000,276,200,20,40,{mag:4,clipMs:2000,weapon:'drum'}],
+  [12,'WT auf E 100 Оруженосец','ussr','td',10,2000,520,48000,276,200,20,40,{mag:5,clipMs:2000,weapon:'drum'}]
+].map(([serial,n,nat,cls,tier,hp,shot,reload,pen,armor,turretArmor,speed,extra={}]) => {
+  const key=String(serial).padStart(3,'0'), slug='batch25-'+key;
+  return specialVehicle({id:'B25-'+key,n,nat,cls,tier,source:'collection',supplyBox:'golden',finish:'gold',file:slug+'.mesh.js',thumbnail:slug+'.webp',
+    hp,alpha:shot*(extra.mag||1),reload,pen,armor,turretArmor,speed,...BATCH25_TURRET,...extra});
+}));
 // Special vehicles have a real tier, but no XP price or research parent.
 // The category determines the garage label and resale currency, not the contents of a seasonal box.
 const SPECIAL_TANKS = Object.freeze([
@@ -644,7 +862,7 @@ const SPECIAL_TANKS = Object.freeze([
 ].map(([source,id,n,nat,tier,cls,slug,hp,alpha,reload,pen,armor,turretArmor,speed,extra]) => specialVehicle({
   source,id,n,nat,tier,cls,file:slug+'.mesh.js',thumbnail:slug+'.webp',hp,alpha,reload,pen,armor,turretArmor,speed,
   ...extra
-})).concat(NATIONAL_TANKS));
+})).concat(NATIONAL_TANKS,GOLDEN_TANKS));
 // Discovery and ownership are separate: public selectors and bots use the listed fleet.
 const LISTED_TANKS = Object.freeze([...Object.values(BRANCHES).flatMap(b=>b.tanks),...SPECIAL_TANKS]);
 const DB = Object.freeze(Object.fromEntries([
@@ -656,6 +874,7 @@ const DB = Object.freeze(Object.fromEntries([
 const TRAINING_NATIONS = Object.freeze([...new Set(LISTED_TANKS.map(t=>t.nat))]);
 const STARTER_TANK = 'MS1';
 const modelKey = id => DB[id].modelId || id;
+const gunReportKey = t => 'gun:'+t.caliberMm;
 const shotDamage = t => t.alpha / (t.salvo || t.mag || 1);
 const magazineName = t => t.weapon === 'machinegun' || t.weapon === 'drum' ? 'Барабан' : 'Кассета';
 const damageLabel = t => t.salvo ? 'Урон залпа' : !t.mag ? 'Урон за выстрел' : magazineName(t) === 'Барабан' ? 'Урон барабана' : 'Урон кассеты';
@@ -665,3 +884,4 @@ const reloadLabel = t => t.salvo ? 'Перезарядка залпа' : t.mag ?
 const armorLabel = t => `${t.armor}${t.markedHull ? '*' : ''} / ${t.turretArmor ?? '—'}${t.markedTurret ? '*' : ''}`;
 const speedLabel = t => t.roadSpeed ? `${t.speed}–${t.roadSpeed}` : String(t.speed);
 const researchParent = id => DB[id].parent;
+const researchParents = id => BRANCHES[DB[id].nat]?.parents[id] || [];

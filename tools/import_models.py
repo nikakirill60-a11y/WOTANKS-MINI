@@ -73,6 +73,12 @@ def extract(src):
         origin = ('BlitzKit · '+source if string('sourceType')=='blitzkit' else string('url'))
         source = f'{national.ARCHIVE} / {src.name} · {origin}'
         model_id = 'NAT'+serial
+    if (re.fullmatch(r'C0(?:0[1-9]|1[0-9])', model_id) and src.name.startswith(model_id[1:]+'-')
+            and 'nation:"uk"' in meta and 'sourceType:"wg"' in meta):
+        # The British specials restart the numbering at 001 and have the same
+        # undefined GLB placeholder. Keep the actual credited WG mirror path.
+        source = f'british-tank-viewers-19.zip / {src.name} · {string("url")}'
+        model_id = 'GBS-' + model_id[1:]
     return dict(id={'T28':'T28_USSR'}.get(model_id,model_id),color=string('color'),source=source,
                 tracks=(string('trackColor') if 'trackColor:' in meta else
                         '#313527' if 'nation:"ussr"' in meta and '#313527' in text[:start] else

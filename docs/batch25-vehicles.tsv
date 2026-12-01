@@ -1,0 +1,26 @@
+serial	nation	series	name	class	tier	hp	damage	reload_s	pen	hull	turret	km_h	triangles	wheels_per_side
+001	china	golden	Type 59 G	mt	8	1350	250	6.6	190	100	200	56	21606	7
+002	china	golden	Type 59 First Warrior	mt	8	1350	250	6.6	190	100	200	56	20751	7
+003	italy	golden	Mars	mt	8	1400	240x3	18.0	212	60	80	55	21969	11
+004	germany	golden	Tiger II Gold	ht	8	1650	360	9.2	225	150	185	38	18703	11
+005	usa	golden	T26E4 Gold	mt	8	1500	240	6.2	202	140	180	40	19109	13
+006	china	golden	WZ-111 Qilin	ht	10	2300	490	10.8	250	140	250	50	24178	13
+007	china	golden	Monkey King	mt	10	1950	390	7.4	261	120	240	55	20636	7
+008	china	golden	113 Beijing Opera	ht	10	2350	440	9.5	249	120	240	50	21831	8
+009	uk	golden	Triumphant	mt	10	2000	390	7.2	268	120	254	53	21973	14
+010	germany	golden	Jagdpanzer E 100 Gold	td	10	2200	1050	22.0	299	250	-	30	20032	10
+011	germany	golden	WT auf E 100 Phönix	td	10	2000	520x4	40.0	276	200	20	40	23703	10
+012	ussr	golden	WT auf E 100 Оруженосец	td	10	2000	520x5	48.0	276	200	20	40	22701	10
+013	sweden	research	UDES 14 Alt 5	mt	8	1300	360	9.2	217	40	60	55	20016	8
+014	sweden	research	UDES 16	mt	9	1650	390	8.6	234	70	160	50	23864	10
+015	sweden	research	UDES 15/16	mt	10	1950	440	8.8	254	100	220	50	22080	10
+016	sweden	research	Sav LS-46	spg	6	480	450	16.0	110	35	-	45	21771	10
+017	sweden	research	Kanonvagn fm/49	spg	7	650	550	18.0	160	50	-	45	21381	11
+018	sweden	research	AKV60 Utkast 1	spg	8	850	440x2	22.0	268	30	-	45	22393	6
+019	sweden	research	AKV 151	spg	9	1050	530x2	25.0	315	40	-	42	32528	11
+020	sweden	research	VK 155 Projekt	spg	10	1250	530x2	28.0	330	50	-	40	25647	7
+021	japan	research	Type 3 Ju-Nu	ht	6	1000	240	7.2	155	110	130	35	20309	14
+022	japan	research	Type 4 Ju-To	ht	7	1380	320	8.8	195	130	160	35	19688	14
+023	japan	research	Type 57	ht	8	1600	360	9.2	225	130	240	38	20924	11
+024	japan	research	Type 68	ht	9	1950	400	9.6	252	145	260	38	22814	8
+025	japan	research	Type 71	ht	10	2350	400	8.6	258	160	280	40	23612	8

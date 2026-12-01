@@ -1,0 +1,20 @@
+archive_no	source	name	class	tier	hp	damage	reload_s	pen	hull	turret	km_h	triangles
+001	national-uk	Light Mk. VIC	lt	2	160	12x8	4.5	42	14	14	48	16621
+002	national-uk	AC 1 Sentinel	mt	4	390	55	2.1	110	65	65	48	18513
+003	national-uk	Valentine	lt	4	370	75	2.6	110	60	65	24	16958
+004	national-uk	Excelsior	ht	5	730	110	3.1	110	114	114	38	20689
+005	national-uk	Matilda Black Prince	mt	5	590	75	2.1	110	75	75	22	17986
+006	national-uk	Sherman Firefly	mt	6	760	150	3.7	171	51	76	40	21152
+007	national-uk	TOG II*	ht	6	1550	150	3.8	171	76	76	14	21146
+008	national-uk	AT 15A	td	7	1150	150	3.4	171	229	-	20	18070
+009	national-uk	FV201 (A45)	ht	7	1400	150	3.6	171	152	152	31	22430
+010	national-uk	Turtle Mk. I	td	8	1450	330	6.0	240	254	-	20	20612
+011	national-uk	Chimera	mt	8	1450	440	11.5	218	114	203	50	24208
+012	national-uk	Charlemagne	ht	8	1550	440	12.0	220	152	254	35	23393
+013	national-uk	Cobra	mt	9	1750	490x4	40.0	210	120	210	45	22359
+014	national-uk	Chieftain Mk. 6	ht	10	2300	400	7.6	259	127	254	42	23690
+015	national-uk	FV215b (183)	td	10	1950	1150	25.0	230	152	254	34	21482
+016	premium	Centurion Mk. 5/1 RAAC	mt	8	1420	230	5.6	226	121	254	50	25189
+017	premium	Caernarvon Action X	ht	8	1600	230	4.8	226	130	254	36	23042
+018	premium	Caliban	ht	8	1500	650x2	28.0	180	150	250	33	21022
+019	premium	GSOR 1008	td	8	1100	320x4	30.0	226	76	152	60	21593

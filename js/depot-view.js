@@ -132,13 +132,9 @@ const DepotView = (() => {
     fill.position.set(5, 3, -4);
     rim.position.set(-2, 4, -5);
     scene.add(key, key.target, fill, rim);
-    const source = new T.RoomEnvironment(),
-      pmrem = new T.PMREMGenerator(renderer);
-    environment = pmrem.fromScene(source, 0.04, 0.1, 100, { size: 64 });
+    environment = VehicleFinish.probe(renderer);
     scene.environment = environment.texture;
     scene.environmentIntensity = 0.34;
-    source.dispose();
-    pmrem.dispose();
     if (winter) {
       weather = buildWinterBay(scene); room = weather.room;
       motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -196,7 +192,7 @@ const DepotView = (() => {
     modelId = id;
     model = new T.Group();
     model.name = DB[id].n;
-    const material = new T.MeshStandardMaterial({
+    const material = asset.finish === 'gold' ? VehicleFinish.metal(environment.texture,T.DoubleSide) : new T.MeshStandardMaterial({
       vertexColors: true,
       metalness: 0.24,
       roughness: 0.73,

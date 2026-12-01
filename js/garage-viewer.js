@@ -86,11 +86,12 @@ const GarageViewer = (() => {
     DepotView.refreshTree();
     const id = GameState.selected;
     if (selectedId !== id) {
+      if (el('report-listen').getAttribute('aria-pressed')==='true') AudioSystem.stopPreview();
       selectedId = id;
       const empty = !id;
       ShellUI.garage(DB[id]);
-      el('empty-depot').hidden = !empty;
-      for (const key of ['vehicle-spec-heading','vehicle-spec','battle-controls']) el(key).hidden = empty;
+      el('mode-empty').hidden = el('empty-depot').hidden = !empty;
+      for (const key of ['vehicle-spec-heading','vehicle-spec','battle-controls','report-listen']) el(key).hidden = empty;
       for (const btn of document.querySelectorAll('[data-needs-tank],#battle-controls button')) btn.disabled = empty;
       if (empty) {
         el('dispatch-name').textContent = el('bay-name').textContent = 'Ангар пуст';
@@ -108,6 +109,7 @@ const GarageViewer = (() => {
   }
 
   function describeSelection(tank) {
+    el('report-listen').textContent = `Послушать выстрел · ${tank.caliberMm.toLocaleString('ru-RU')} мм`;
     el('dispatch-name').textContent = tank.n;
     el('dispatch-hp').textContent = tank.hp;
     el('dispatch-dmg-label').textContent = damageLabel(tank);
@@ -125,9 +127,14 @@ const GarageViewer = (() => {
   }
 
   function init() {
-    el('empty-research').onclick = () => { setPane(false); el('nodes').querySelector('.available')?.focus(); };
+    const listen=el('report-listen');
+    listen.onclick=()=>{
+      if(listen.getAttribute('aria-pressed')==='true') AudioSystem.stopPreview();
+      else if(AudioSystem.previewGun(DB[GameState.selected],()=>listen.setAttribute('aria-pressed','false')))listen.setAttribute('aria-pressed','true');
+    };
+    el('empty-research').onclick = () => { el('spec-desk').close(); setPane(false); el('nodes').querySelector('.available')?.focus(); };
     el('bay-inspect-tab').addEventListener('click', () => setPane(true));
-    el('bay-research-tab').addEventListener('click', () => setPane(false));
+    el('bay-research-tab').addEventListener('click', () => setPane(!inspecting));
     for (const button of el('bay-angles').querySelectorAll('button'))
       button.addEventListener('click', () => DepotView.view(button.dataset.view));
   }

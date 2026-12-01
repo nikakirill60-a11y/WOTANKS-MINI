@@ -10,7 +10,7 @@ const buybackCost = t => t.xp ? t.tier * 10000 : 0;
 const silverLabel = n => n.toLocaleString('ru-RU')+' ₽';
 function researchState(id) {
   const t = DB[id],
-    parent = researchParent(id);
+    parents = researchParents(id);
   if (GameState.owned.includes(id))
     return { kind: 'owned', text: id === GameState.selected ? 'Выбран для боя' : 'В ангаре' };
   if (GameState.pendingVehicles.includes(id)) return {kind:'locked', text:'Ожидает свободного слота в ангаре'};
@@ -20,8 +20,8 @@ function researchState(id) {
     return {kind:full || short ? 'locked' : 'available',buyback:true,full,price,
       text:'Исследован · выкуп: '+price+(full ? '. '+HangarSlots.fullMessage() : short ? '. Не хватает '+silverLabel(cost-GameState.SILVER) : '')};
   }
-  if (parent && !GameState.researched.includes(parent) && !GameState.owned.includes(parent))
-    return { kind: 'locked', text: 'Сначала исследуйте ' + DB[parent].n };
+  if (parents.length && !parents.some(p => GameState.researched.includes(p) || GameState.owned.includes(p)))
+    return { kind: 'locked', text: 'Сначала исследуйте ' + parents.map(p => DB[p].n).join(' или ') };
   if (HangarSlots.free() <= 0) return { kind: 'locked', full: true, text: HangarSlots.fullMessage() };
   if (t.xp === 0)
     return { kind: 'available', text: 'Стартовая машина · нажмите узел, чтобы получить бесплатно' };
@@ -200,8 +200,9 @@ function renderTree() {
       { x, y, width } = pos.get(id),
       state = researchState(id),
       selected = GameState.selected === id;
-    const parent = pos.get(researchParent(id));
-    if (parent) {
+    for (const from of researchParents(id)) {
+      const parent = pos.get(from);
+      if (!parent) continue;
       ctx.strokeStyle =
         state.kind === 'owned' ? '#87ac82' : state.kind === 'available' ? '#c8b181' : '#66726a';
       ctx.lineWidth = 2;

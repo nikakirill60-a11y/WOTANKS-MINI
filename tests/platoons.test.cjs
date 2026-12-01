@@ -2,6 +2,9 @@ const test=require('node:test'),assert=require('node:assert/strict'),{randomUUID
 const {database,bridge}=require('./fixtures/referral-db.cjs'),{openGame}=require('./winter-harness.cjs');
 const lobby='city_tanks_platoon_v1',channel='city_tanks_platoon_channel_v1';
 
+async function skipTraining(p) { if(await p.locator('#first-sortie').isVisible()) await p.locator('#first-sortie-skip').click(); }
+async function platoons(p) { await p.locator('#select-mode').click(); await p.locator('#platoon-open').click(); }
+
 test('registered seats only: private membership, leases, readiness barrier, sender-isolated streams, shared result and expiry',async t=>{
   const {rpc,identity,rows,as}=await database(t,{platoons:true});
   const [a,b,c,d,anon]=await Promise.all(['lead','wing','legacy@example.org','outside','anonymous'].map(name=>identity(name.includes('@')?name:name+'@players.citytanks.invalid')));
@@ -46,10 +49,10 @@ test('registered seats only: private membership, leases, readiness barrier, send
 });
 
 test('offline guest sees sign-in, cannot create/join or open a socket, and still launches solo training',async t=>{
-  let sockets=0;const {page,click}=await openGame(t,{webgl:true,socketSetup:p=>p.routeWebSocket('**/*',s=>{sockets++;s.close();})});
-  await click('Взводы');assert.match(await page.locator('#platoon-guest').innerText(),/только зарегистрированным/);
+  let sockets=0;const {page}=await openGame(t,{webgl:true,socketSetup:p=>p.routeWebSocket('**/*',s=>{sockets++;s.close();})});
+  await skipTraining(page); await platoons(page);assert.match(await page.locator('#platoon-guest').innerText(),/нужен онлайн-аккаунт/);
   assert.ok(await page.locator('#platoon-setup').isHidden());assert.ok(await page.locator('#platoon-join').isHidden());assert.equal(await page.evaluate(()=>Accounts.platoonConnection()),null);
-  await click('Войти в аккаунт');assert.ok(await page.locator('#account-modal').isVisible());await page.locator('#account-back').click();
+  await page.locator('#platoon-login').click();assert.ok(await page.locator('#account-modal').isVisible());await page.locator('#account-back').click();
   assert.equal(await page.evaluate(async()=>{if(!await launchBattle(1))return false;stopBattleLoop();const ok=GameState.training&&!GameState.platoon&&document.querySelector('#combat-callsign').hidden;backToGarage();return ok;}),true); assert.equal(sockets,0);
 });
 
@@ -58,13 +61,13 @@ test('two devices, one fixture account: the phone resolves its conflict and crea
   const {page:phone}=await openGame(t,{...opts,mobile:true}),{page:other}=await openGame(t,opts);
   for(const [p,entry] of [[phone,'register'],[other,'login']]){
     await p.locator('#entry-'+entry).click();await p.locator('#profile-handle').fill('phone_driver');await p.locator('#profile-pass').fill('local fixture phrase');
-    await p.locator('#account-submit').click();await p.waitForFunction(()=>Accounts.active && !Accounts.switching);await p.evaluate(()=>Accounts.platoonConnection().sync());
+    await p.locator('#account-submit').click();await p.waitForFunction(()=>Accounts.active && !Accounts.switching);await skipTraining(p);await p.evaluate(()=>Accounts.platoonConnection().sync());
   }
   const choose=id=>{GameState.owned.push(id);GameState.selected=id;renderCarousel();saveProgress();};
   await other.evaluate(choose,'T26');await other.evaluate(()=>Accounts.platoonConnection().sync());await phone.evaluate(choose,'IS4');
-  const create=async()=>{await phone.locator('#platoon-open').click();await phone.locator('#platoon-create').click();};
+  const create=async()=>{await platoons(phone);await phone.locator('#platoon-create').click();};
   await create();await phone.locator('#platoon-status').filter({hasText:'Сначала синхронизируйте ангар'}).waitFor();await phone.locator('#platoon-back').click();
-  await phone.getByRole('button',{name:'Профиль игрока'}).click();await phone.locator('#cloud-keep').click();await phone.locator('#cloud-confirm').click();
+  await phone.locator('#rail-profile').click();await phone.locator('#identity-account').click();await phone.locator('#cloud-keep').click();await phone.locator('#cloud-confirm').click();
   await phone.locator('#profile-sync').filter({hasText:'Прогресс сохранён в облаке'}).waitFor();await phone.locator('#account-back').click();await create();
   await phone.locator('#platoon-code').waitFor();assert.match(await phone.locator('#platoon-code').inputValue(),/^[0-9A-F]{8}$/);
   assert.match(await phone.locator('#platoon-members').innerText(),/ИС-4/);
@@ -76,7 +79,7 @@ for (const fallback of [false,true]) test('two registered browsers share a sorti
   const opts={route,enterGuest:false,webgl:true,socketSetup:relay.attach}; const [{page:a},{page:b}]=await Promise.all([openGame(t,opts),openGame(t,fallback?{...opts,socketSetup:p=>p.routeWebSocket('**/*',ws=>ws.close({code:4001,reason:'fixture relay offline'}))}:opts)]);
   await Promise.all([a,b].map(p=>p.setViewportSize({width:680,height:464})));
   const register=async(p,name)=>{ await p.locator('#entry-register').click(); await p.locator('#profile-handle').fill(name);
-    await p.locator('#profile-pass').fill('local fixture password');await p.locator('#account-submit').click();await p.waitForFunction(()=>Accounts.active && !Accounts.switching);};
+    await p.locator('#profile-pass').fill('local fixture password');await p.locator('#account-submit').click();await p.waitForFunction(()=>Accounts.active && !Accounts.switching);await skipTraining(p);};
   await Promise.all([register(a,'commander'),register(b,'friend_2')]);
   // Compatible IV/V or V/V human seats. T67 is still the invited player's rental.
   const commandTank=fallback?'KV1':'NAT100';
@@ -95,17 +98,17 @@ for (const fallback of [false,true]) test('two registered browsers share a sorti
     const settle=TreeEvent.settle;TreeEvent.settle=(g,base)=>settle(g,base,()=>.25);saveProgress();
     return [GameState.XP,GameState.GOLD];
   },i)));
-  await a.locator('#platoon-open').click();await a.locator('#platoon-create').click(); await a.locator('#platoon-code').waitFor();
+  await platoons(a);await a.locator('#platoon-create').click(); await a.locator('#platoon-code').waitFor();
   assert.ok(await a.locator('#platoon-deploy').isDisabled());
   if (!fallback) {
     await b.getByRole('button',{name:'Выбрать для боя: МС-1',exact:true}).click();
-    await b.locator('#platoon-open').click();await b.locator('#platoon-key').fill(await a.locator('#platoon-code').inputValue());await b.locator('#platoon-join button').click();
+    await platoons(b);await b.locator('#platoon-key').fill(await a.locator('#platoon-code').inputValue());await b.locator('#platoon-join button').click();
     await b.waitForFunction(()=>document.querySelector('#platoon-status').textContent.includes('Разница больше одного уровня'));
     assert.ok(await b.locator('#platoon-deploy').isDisabled());await b.locator('#platoon-back').click();
     await a.waitForFunction(()=>document.querySelectorAll('#platoon-members li').length===1);
     await b.getByRole('button',{name:'Выбрать для боя: T67',exact:true}).click();
   }
-  await b.locator('#platoon-open').click();await b.locator('#platoon-key').fill(await a.locator('#platoon-code').inputValue());await b.locator('#platoon-join button').click();await b.locator('#platoon-deploy').waitFor();
+  await platoons(b);await b.locator('#platoon-key').fill(await a.locator('#platoon-code').inputValue());await b.locator('#platoon-join button').click();await b.locator('#platoon-deploy').waitFor();
   assert.equal(await b.evaluate(()=>GameState.rentalBattles.T67),2);await a.locator('#platoon-device').selectOption('mobile');await b.locator('#platoon-device').selectOption('mobile');
   await b.locator('#platoon-deploy').click();await a.waitForFunction(()=>!document.querySelector('#platoon-deploy').disabled);assert.match(await a.locator('#platoon-members').innerText(),/friend_2/);
   // build() still draws the real WebGL world on both devices. Avoid saturating a
@@ -212,8 +215,8 @@ for (const fallback of [false,true]) test('two registered browsers share a sorti
   if (fallback) {
     // Another sortie, then a device vanishes WITHOUT delivering leave. Test the
     // heartbeat deadline, not merely the return button. No duplicate rewards or bots taking its name.
-    await a.locator('#platoon-open').click();await a.locator('#platoon-create').click();await a.locator('#platoon-code').waitFor();
-    await b.locator('#platoon-open').click();await b.locator('#platoon-key').fill(await a.locator('#platoon-code').inputValue());await b.locator('#platoon-join button').click();
+    await platoons(a);await a.locator('#platoon-create').click();await a.locator('#platoon-code').waitFor();
+    await platoons(b);await b.locator('#platoon-key').fill(await a.locator('#platoon-code').inputValue());await b.locator('#platoon-join button').click();
     await b.locator('#platoon-deploy').click();await a.waitForFunction(()=>!document.querySelector('#platoon-deploy').disabled);await a.locator('#platoon-deploy').click();
     await Promise.all([active(a),active(b)]);await a.waitForFunction(()=>GameState.platoon.inputs.has(1));
     await b.route('**/rest/v1/rpc/city_tanks_platoon*',r=>r.abort());await b.close();
@@ -222,6 +225,6 @@ for (const fallback of [false,true]) test('two registered browsers share a sorti
     await a.waitForFunction(()=>!GameState.gameActive && !document.querySelector('#battle-notice').hidden);
     assert.match(await a.locator('#battle-notice-text').innerText(),/связь|покинул/);assert.equal(await a.evaluate(()=>GameState.totalBattles),1);
     assert.ok(await a.locator('#result-screen').isHidden());await a.getByRole('button',{name:'Вернуться в ангар'}).click();
-    await a.locator('#platoon-open').click();await a.locator('#platoon-create').click();await a.locator('#platoon-code').waitFor();await a.locator('#platoon-back').click();
+    await platoons(a);await a.locator('#platoon-create').click();await a.locator('#platoon-code').waitFor();await a.locator('#platoon-back').click();
   }
 });

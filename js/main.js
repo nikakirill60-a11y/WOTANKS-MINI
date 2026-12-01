@@ -49,6 +49,10 @@ function creditKill(source, bonus = 0) {
   else if (source === g.player) { g.battleKills++; g.battleKillXP += bonus; }
 }
 function damageUnit(b, u, part, incidenceCos) {
+  if(GameState.operation && (u.team==='enemy')===(b.shooter.team==='enemy')){
+    if(GameState.operation.mode.id==='burn'||b.shooter.op?.active==='heal'){u.hp=Math.min(u.maxHp,u.hp+b.dmg*.7);GameState.operation.fx(u,'#8ee5b6');}
+    return;
+  }
   const { dmg, zone, ricochet } = resolveHit(b, u, part, incidenceCos);
   if (!dmg) {
     BotAI.onBlockedHit(b.shooter, u);
@@ -68,6 +72,7 @@ function damageUnit(b, u, part, incidenceCos) {
     u.trackRepairAt = BattleClock.date() + 7000;
     if (u === GameState.player) combatMessage('Сбита гусеница · ремонт 7 с', '#f28b68');
   }
+  GameState.operation?.hit(b.shooter,u,dealt);
   creditDamage(b.shooter, dealt);
   if (b.shooter === GameState.player) {
     dmgLog('−' + Math.ceil(dealt) + ' · ' + CONFIG.ARMOR_ZONES[zone].label, '#ffd38a');
@@ -96,6 +101,7 @@ function motionDamage(u, amount, source) {
   if (u.dead || amount <= 0) return;
   const lost = Math.min(amount, u.hp);
   u.hp -= lost;
+  GameState.operation?.hit(source,u,lost,false);
   if (u.team === 'enemy') creditDamage(source,lost);
   if (source === GameState.player && u.team === 'enemy') {
     dmgLog('Таран · −' + Math.ceil(lost), '#ffd38a');
@@ -105,14 +111,15 @@ function motionDamage(u, amount, source) {
   finishUnit(u, source);
 }
 function ramContact(a, b, lossA, lossB) {
-  motionDamage(a, lossA, b);
-  motionDamage(b, lossB, a);
+  if(GameState.operation?.gravity && lossA+lossB>0){GameState.operation.lift(a,4);GameState.operation.lift(b,4);}
+  motionDamage(a, lossA*(b.op?.passive==='ram'?2.6:1), b);
+  motionDamage(b, lossB*(a.op?.passive==='ram'?2.6:1), a);
 }
 function updateBullets() {
   for (let i = GameState.bullets.length - 1; i >= 0; i--) {
     const b = GameState.bullets[i];
     const length = b.arc ? artilleryStep(b) : Math.min(b.speed, BATTLE_RANGE-b.traveled);
-    const step = traceBattleRay(b.x, b.y, b.h, b.dx, b.dy, b.dh, length, b.shooter, false, false, false, b.round?.ricochetDeg !== undefined);
+    const step = traceBattleRay(b.x, b.y, b.h, b.dx, b.dy, b.dh, length, b.shooter, false, GameState.operation?.mode.id==='burn'||b.shooter.op?.active==='heal', false, b.round?.ricochetDeg !== undefined);
     b.x = step.x;
     b.y = step.y;
     b.h = step.h;
@@ -150,6 +157,7 @@ function update() {
     if (u.calibration) u.updateCalibration(gunTime);
     u.justFired = now < u.fireTimer;
     if (u === p && g.platoon && (!BattleInput.running || document.hidden)) TrackDrive.step(p,0,0,true);
+    else if (u.op?.feign > g.operation?.time) TrackDrive.step(u,0,0,true);
     else if (u === p) updatePlayer();
     else if (u.driverSeat != null) g.platoon.stepDriver(u);
     else BotAI.step(u, ticks);
@@ -184,6 +192,7 @@ function update() {
   updateBullets();
   CombatMechanics.update(TICK / 1000);
   updateVisualEffects();
+  if (g.operation) {const winner=g.operation.tick(TICK/1000);if(winner!==null)endBattle(winner===0);return;}
   soloRank?.observe(g.units);
   const enemies = g.units.some((u) => u.team === 'enemy' && !u.dead);
   if (g.platoon) {
@@ -228,6 +237,12 @@ function updateHUD() {
   water.hidden = p.drownTimer == null || p.dead;
   if (!water.hidden) water.textContent = `Глубокая вода · до затопления ${Math.ceil(p.drownTimer)} с`;
   if (g.platoon && p.dead) ammo.textContent = 'Машина потеряна · взвод продолжает бой';
+  const stock=g.fieldStores[FieldStores.roundKey(p,g.curShell)] || 0;
+  const needed=p.salvoSize*(p.op?.double?2:1);
+  if(stock<needed && !p.dead)ammo.textContent=stock?'НЕ ХВАТАЕТ ДЛЯ ЗАЛПА':'НЕТ СНАРЯДОВ ЭТОГО ТИПА';
+  ammo.textContent += ' · Запас: '+stock;
+  ShellUI.stores(p);
+  Hangar16.combatHUD();
   MapChart.drawHUD(minimap, mCtx, g);
 }
 function resetFrameTime() {
@@ -276,6 +291,7 @@ function enterHangar() {
   entry.hidden = true;
   document.getElementById('ui').hidden = false;
   applySettings();
+  Hangar16.init();
   GarageViewer.init();
   MapChart.initPicker();
   updateScale();
@@ -289,7 +305,7 @@ function enterHangar() {
   updateBoosterUI();
   WinterSeason.init();
   startAutosave();
-  document.getElementById('bay-inspect-tab').focus({preventScroll:true});
+  Hangar16.refresh();
 }
 document.addEventListener('DOMContentLoaded', () => {
   // Don't start a garage, read/write a guest save or award an Advent visit behind the checkpoint.

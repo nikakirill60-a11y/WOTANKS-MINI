@@ -65,11 +65,27 @@ const ShellUI = (() => {
       status(p, BattleClock.now());
     }
   }
+  let lastInventory='';
+  function stores(p) {
+    const stock=GameState.fieldStores, kits=FieldStores.kitKeys;
+    const rounds=FieldStores.kinds(DB[p.id]);
+    const key=[p.id,...rounds.map(k=>stock[k]),...kits.map(k=>stock[k]),stock.smoke].join(':');
+    if(key===lastInventory)return; lastInventory=key;
+    const mark=(node,n)=>{node.classList.toggle('out-of-stock',!n);node.title='В запасе: '+n;};
+    for(const group of ['#shell-ui','#mobile-shells']){
+      const buttons=el(group.slice(1)).querySelectorAll('button');rounds.forEach((k,i)=>mark(buttons[i],stock[k]));
+    }
+    kits.forEach((k,i)=>{mark(el('cons'+(i+1)),stock[k]);mark(el('mcons'+(i+1)),stock[k]);});
+    mark(el('smoke-btn'),stock.smoke);
+  }
   function start(p) {
     el('calibration-info').open = GameState.controlMode !== 'mobile';
-    select(p.calibration ? el('kpz-ammo').selectedIndex : GameState.curShell);
+    const loadout=FieldStores.kinds(DB[p.id]), n=p.salvoSize;
+    let slot=p.calibration ? el('kpz-ammo').selectedIndex : GameState.curShell;
+    if(!(GameState.fieldStores[loadout[slot]]>=n))slot=Math.max(0,loadout.findIndex(k=>GameState.fieldStores[k]>=n));
+    lastInventory='';select(slot);stores(p);
   }
-  return { garage, guide, status, select, start };
+  return { garage, guide, status, select, start, stores };
 })();
 
 function setShell(i) { ShellUI.select(i); }

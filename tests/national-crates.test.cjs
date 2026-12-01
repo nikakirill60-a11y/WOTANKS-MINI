@@ -103,7 +103,7 @@ test('mobile without WebGL: all six have closed/open posters plus local opening 
   assert.deepEqual(await saved(),before);
 });
 
-test('standalone view-only gallery: phone touch rotates a rig offline, without model files, download links or a profile',async t=>{
+test('standalone view-only gallery: phone touch rotates the issued British crate offline, without model files, download links or a profile',async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ct-national-test-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   execFileSync(process.execPath,[path.resolve(__dirname,'../tools/build_national_gallery.mjs'),dir,root]);
   assert.ok(!fs.readdirSync(dir,{recursive:true}).some(f=>/\.(glb|gltf|zip)$/i.test(f)));
@@ -112,14 +112,14 @@ test('standalone view-only gallery: phone touch rotates a rig offline, without m
   const page=await b.newPage({offline:true,hasTouch:true,reducedMotion:'reduce',viewport:{width:390,height:780}});page.setDefaultTimeout(12000);
   page.on('pageerror',e=>issues.push(e.message));page.on('requestfailed',r=>issues.push(r.url()));page.on('request',r=>{if(/^https?:/.test(r.url()))issues.push(r.url());});
   await page.goto(pathToFileURL(path.join(dir,'index.html')).href);await page.evaluate(watchBench);
-  assert.equal(await page.locator('.national-card').count(),6);assert.equal(await page.locator(downloadControls).count(),0);assert.doesNotMatch(await page.locator('body').innerText(),/скачать/i);
-  const inspect=page.getByRole('button',{name:'Осмотреть модель: Ящик Швеции',exact:true});await inspect.tap();
-  const canvas=page.locator('#crate-canvas'),eye=()=>page.evaluate(()=>bench['Ящик Швеции'].eye),first=await eye();
+  assert.equal(await page.locator('#national-grid .national-card').count(),8);assert.equal(await page.locator('#national-grid [aria-label="Осмотреть модель: Ящик Венгрии"]').count(),1);assert.equal(await page.locator(downloadControls).count(),0);assert.doesNotMatch(await page.locator('body').innerText(),/скачать/i);
+  const inspect=page.getByRole('button',{name:'Осмотреть модель: Ящик Британии',exact:true});await inspect.tap();
+  const canvas=page.locator('#crate-canvas'),eye=()=>page.evaluate(()=>bench['Ящик Британии'].eye),first=await eye();
   const c=await page.context().newCDPSession(page),bb=await canvas.boundingBox(),x=bb.x+bb.width*.38,y=bb.y+bb.height*.5;
   for(const [type,offset] of [['touchStart',0],['touchMove',35],['touchMove',72],['touchEnd',0]])await c.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x:x+offset,y,id:1}]});
   // The snapshot in watchBench is from the last *rendered* frame, not the tap handler.
-  await page.waitForFunction(from=>bench['Ящик Швеции'].eye.some((x,i)=>x!==from[i]),first);
-  await page.getByRole('button',{name:'Открыть крышку'}).tap();await page.waitForFunction(()=>bench['Ящик Швеции'].angle===-2.55);
-  await page.getByRole('button',{name:'Закрыть крышку'}).tap();await page.waitForFunction(()=>bench['Ящик Швеции'].angle===0);
+  await page.waitForFunction(from=>bench['Ящик Британии'].eye.some((x,i)=>x!==from[i]),first);
+  await page.getByRole('button',{name:'Открыть крышку'}).tap();await page.waitForFunction(()=>bench['Ящик Британии'].angle===-2.55);
+  await page.getByRole('button',{name:'Закрыть крышку'}).tap();await page.waitForFunction(()=>bench['Ящик Британии'].angle===0);
   await page.getByRole('button',{name:'Назад'}).tap();assert.equal(await page.locator('dialog[open]').count(),0);assert.equal(await page.evaluate(()=>localStorage.length),0);
 });

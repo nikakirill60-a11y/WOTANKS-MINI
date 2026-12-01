@@ -2,7 +2,9 @@
 // the actual draw, the dial painted by the desk and its published percentages.
 const Roulette907 = (() => {
   const tank = 'NAT014', base = 150, step = 50;
-  const boxes = Object.freeze(Object.keys(CONTAINERS).filter(id => CONTAINERS[id].national));
+  // Fixed 907 prize manifest (0.5% each). Issuing another nation's victory crate
+  // does not change the roulette's published odds.
+  const boxes = Object.freeze(['ussr','germany','france','sweden','usa','japan'].map(n => 'national-'+n));
   const duplicateGold = TankSales.quote(DB[tank]).amount;
   let end = 0;
   const bands = Object.freeze([

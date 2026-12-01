@@ -27,13 +27,14 @@ const AudioSystem = (() => {
   }
   function finish(v){if(!voices.delete(v))return;v.src.onended=null;for(const n of v.nodes)n.disconnect();}
   function kill(v){v.src.stop();finish(v);}
+  const effectBuffer=type=>cached(type,()=>SectorFoley.effect(ctx,type));
   function play(type,level=1,source=null){
     if(!session||!volume||document.hidden||ctx.state!=='running')return;
     const [gain,pan,cut]=panOf(source);if(!gain)return;
     const local=!source||source===GameState.player;
     // Keep the own vehicle intelligible during a 30-actor volley.
     if(voices.size>=(local?18:14)){if(!local)return;kill([...voices].find(v=>!v.local)||voices.values().next().value);}
-    const buf=cached(type,()=>SectorFoley.effect(ctx,type));if(!buf)return;
+    const buf=effectBuffer(type);if(!buf)return;
     const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),g=ctx.createGain(),p=ctx.createStereoPanner?.();
     src.buffer=buf;src.playbackRate.value=.945+((++variation*29)%101)*.0011;
     filter.type='lowpass';filter.frequency.value=cut;filter.Q.value=.56;g.gain.value=clamp(level,0,1)*gain*.73;
@@ -49,13 +50,21 @@ const AudioSystem = (() => {
   }
   function stopLayer(l){l.src.stop();l.src.disconnect();l.amp.disconnect();l.filter.disconnect();}
   function stopPreview(){if(!audition)return;const {src,amp,done}=audition;audition=null;src.onended=null;src.stop();src.disconnect();amp.disconnect();done?.();}
-  function preview(id,done){
-    stopPreview();if(session||!unlock()||document.hidden||!volume)return;
+  // Just one manual audition at a time (sector or selected gun). No ambience,
+  // simulated shot, ammo, reload, or game RNG is involved in a hangar audition.
+  function canPreview(){stopPreview();return !session && !document.hidden && unlock() && volume>0;}
+  function listen(buffer,done,loopPreview=false){
+    if(!buffer)return false;
     const src=ctx.createBufferSource(),amp=ctx.createGain(),now=ctx.currentTime;
-    src.buffer=airBuffer(id,'clear');src.connect(amp);amp.connect(compressor);
-    amp.gain.setValueAtTime(0,now);amp.gain.linearRampToValueAtTime(.65,now+.22);amp.gain.setValueAtTime(.65,now+4.0);amp.gain.linearRampToValueAtTime(0,now+4.5);
-    audition={src,amp,done};src.onended=()=>{audition=null;src.disconnect();amp.disconnect();done?.();};src.start();src.stop(now+4.5);return true;
+    src.buffer=buffer;src.connect(amp);amp.connect(compressor);
+    if(loopPreview){
+      amp.gain.setValueAtTime(0,now);amp.gain.linearRampToValueAtTime(.65,now+.22);amp.gain.setValueAtTime(.65,now+4.0);amp.gain.linearRampToValueAtTime(0,now+4.5);
+    }else amp.gain.value=.73;
+    audition={src,amp,done};src.onended=()=>{audition=null;src.disconnect();amp.disconnect();done?.();};src.start();
+    if(loopPreview)src.stop(now+4.5);return true;
   }
+  function preview(id,done){return canPreview() && listen(airBuffer(id,'clear'),done,true);}
+  function previewGun(t,done){return !!t && canPreview() && listen(effectBuffer(gunReportKey(t)),done);}
   function stop(){stopPreview();for(const v of voices)kill(v);if(!session)return;
     const {layers,bus,echo,soft,send}=session;session=null;for(const l of layers)stopLayer(l);
     // Discard the echo line as well, so a previous sector cannot ring into the next one.
@@ -89,6 +98,6 @@ const AudioSystem = (() => {
   // iOS may require a fresh interaction after an external audio interruption.
   for(const event of ['pointerdown','keydown'])document.addEventListener(event,()=>{if((session||audition)&&ctx?.state!=='running')unlock();},{passive:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
-  return {unlock,enter,stop,motion,play,preview,stopPreview,setVolume,get context(){return ctx},get masterGain(){return master}};
+  return {unlock,enter,stop,motion,play,preview,previewGun,stopPreview,setVolume,get context(){return ctx},get masterGain(){return master}};
 })();
 function snd(type,volume,source){AudioSystem.play(type,volume,source);}

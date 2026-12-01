@@ -2,7 +2,9 @@
   "name": "city-tanks-browser-checks",
   "private": true,
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "test:preview": "node --test --test-concurrency=1 entry-16.test.cjs hangar-16.test.cjs british-specials-16.test.cjs hungary.test.cjs profile-finish-16.test.cjs operations-16.test.cjs ranked-wins.test.cjs",
+    "test:live": "VERCEL_ENV=production node ../scripts/build-site.mjs && CITY_TANKS_INDEX=../dist/index.html node --test --test-concurrency=1 live-16.test.cjs depot-orders.test.cjs ranked-wins.test.cjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.0",

@@ -43,7 +43,7 @@ const TankSales = (() => {
     saveProgress(); updateResources(); renderCarousel(); renderTree();
     const status = el('sale-status'); status.hidden = false;
     status.textContent = `${DB[id].n}: продажа за ${price.label}.` + (arrivals.length ? ` Доставлено: ${arrivals.map(i=>DB[i].n).join(', ')}.` : '');
-    (document.querySelector('.tank-slot.selected .slot-select') || el('empty-research')).focus({preventScroll:true});
+    (document.querySelector('.tank-slot.selected .slot-select') || el('bay-research-tab')).focus({preventScroll:true});
   }
   el('sale-confirm').onclick = confirmSale;
   el('sale-cancel').onclick = close;

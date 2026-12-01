@@ -8,8 +8,8 @@ const root=path.resolve(__dirname,'..'),folder=path.join(root,'assets/crates');
   const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   try{
     fs.mkdirSync(folder,{recursive:true});const page=await b.newPage({offline:true});await page.goto(pathToFileURL(file).href);
-    const national=await page.evaluate(()=>Object.keys(NationalCrates.catalog));
-    const all=['basic','premium','collection','ornament',...national];
+    const national=await page.evaluate(()=>Object.keys(CrateExhibits.issued));
+    const all=['basic','premium','collection','ornament','golden','insignia',...national];
     const args=process.argv.slice(2), ids=args[0]==='--national'?national:args.length?args:all;
     if(ids.some(id=>!all.includes(id)))throw Error('Unknown crate');
     await page.evaluate(()=>{

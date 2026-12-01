@@ -2,12 +2,13 @@
 // Peers send driving/aim intent only. No peer simulates bots, reports hits or sets HP.
 class PlatoonMatch {
   static interval = 100;
-  // The deterministic deal depends on the catalogue as well as the map. A 1.5
-  // peer must not apply 1.5.1 pose/HP tuples to a different set of vehicles.
-  static get atlas() { return '1.5.1:' + GameState.arena.spec.seed; }
+  // A different catalogue changes the seeded deal even with the same map and drivers.
+  // Older preview clients do not have the turreted Tas or the Hungarian crate manifest.
+  static get atlas() { return '1.6-stores-hu44:' + GameState.arena.spec.seed; }
   static pose = PlatoonMotion.pose;
   static signals = {KeyZ:'Атакую!', KeyX:'Нужна помощь!', KeyC:'Защищаем базу!', KeyV:'Так точно', KeyB:'Никак нет'};
   constructor(room, service) {
+    this.startStock=FieldStores.restore(GameState.fieldStores);this.paid=FieldStores.empty();
     this.room = room; this.me = room.me; this.host = room.me === 0;
     this.drivers = new Map(room.members.map(m => [m.seat,m]));
     // The immutable room ID picks ONE deal and weather, independent of page RNG.
@@ -131,7 +132,7 @@ class PlatoonMatch {
     }
     const on=BattleInput.running && !GameState.player.dead && !document.hidden;
     const n=++this.sequence;
-    const sent=this.send('drive',{...c,n,atlas:PlatoonMatch.atlas,...(action && on && {action,value})});
+    const sent=this.send('drive',{...c,n,stock:this.startStock,atlas:PlatoonMatch.atlas,...(action && on && {action,value})});
     if (sent) { this.lastSent=c; this.sentAt=now; this.prediction?.markSent(n); }
     return sent;
   }
@@ -145,6 +146,7 @@ class PlatoonMatch {
     const p = GameState.units[seat], prev = this.inputs.get(seat);
     if (!p || p.driverSeat!==seat || cmd.n <= (prev?.n ?? -1)) return;
     if (cmd.atlas!==PlatoonMatch.atlas) { this.service.wrongAtlas(); return; }
+    if(!p.storeLedger && cmd.stock && typeof cmd.stock==='object')p.storeLedger=FieldStores.ledger(cmd.stock);
     const now = performance.now(); this.seen.set(seat,now);
     const point = pair => Array.isArray(pair) && pair.length===2 && pair.every(Number.isFinite)
       ? [bounded(pair[0],-GameState.arena.bounds.x,GameState.arena.bounds.x),bounded(pair[1],-GameState.arena.bounds.y,GameState.arena.bounds.y)] : null;
@@ -173,15 +175,14 @@ class PlatoonMatch {
   kit(i) {
     if (!this.live || this.result) return;
     if (this.host) { this.applyKit(GameState.player,i); return; }
-    let reserved=0;
-    for (const j of this.pendingKits) if (j!==i) reserved+=CONFIG.CONSUMABLES[j].cost;
-    if (GameState.SILVER-reserved<CONFIG.CONSUMABLES[i].cost) { combatMessage('Нет свободного серебра!','#f28b68'); return; }
+    if (!GameState.fieldStores[FieldStores.kitKeys[i]]) return;
     if (this.action('kit',i)) this.pendingKits.add(i);
   }
   applyKit(p,i) {
     if (!Number.isInteger(i) || i<0 || i>5 || p.dead || (p.kitMask & (1<<i))) return;
+    if(!FieldStores.consume(p,FieldStores.kitKeys[i]))return;
     p.kitMask = (p.kitMask || 0) | (1<<i); applyConsumable(p,p.fieldKit,i);
-    if (p===GameState.player) payConsumable(i);
+    if (p===GameState.player) markConsumable(i);
   }
   signal(code) { if (this.host) this.relay(this.me,code); else this.action('signal',code); }
   relay(seat,code) { if (Object.hasOwn(PlatoonMatch.signals,code)) { this.send('radio',{seat,code}); this.radio({seat,code}); } }
@@ -212,6 +213,7 @@ class PlatoonMatch {
       motion:Object.fromEntries([...this.drivers.keys()].map(i=>{const p=g.units[i],date=BattleClock.date();
         return [i,[p.driveAck||0,p.driveHeld||0,q(p.yawRate,10000),q(p.riseSpeed),q(p.pitchVel,10000),q(p.rollVel,10000),
           +(p.engineRestartAt>date) | (+(p.critTimers.engine>date)<<1) | (+(p.fieldKit?.fuelBoostTimer>date)<<2)]];})),
+      used:Object.fromEntries([...this.drivers.keys()].filter(i=>g.units[i].storeLedger).map(i=>[i,g.units[i].storeLedger.used])),
       guns:[...this.drivers.keys()].map(i=>{const p=g.units[i],c=p.calibration;return [i,p.curMag,+p.isReloading,
         Math.max(0,Math.round(p.nextShot-now)),!!c?.active,c?.until!=null ? Math.max(0,Math.round(c.until-now)) : null,
         p.drownTimer??null,p.kitMask||0,this.inputs.get(i)?.board?.focus||0];}),
@@ -230,6 +232,7 @@ class PlatoonMatch {
     if (w.atlas!==PlatoonMatch.atlas) { this.service.wrongAtlas(); return; }
     const now = performance.now(), gunTime = BattleClock.now();
     if (!this.playback.push(w,now,this.http)) return;
+    if(w.used?.[this.me])FieldStores.settle(w.used[this.me],this.paid);
     const gap=now-this.worldAt; this.worldAt=now; this.seen.set(0,now);
     const first = this.lastWorld<0; this.lastWorld=w.n; ticks=w.tick;
     for (const [i,r] of w.units.entries()) {
@@ -239,7 +242,15 @@ class PlatoonMatch {
       p.visible=!!(flags&2);const heard=!first && (p.team!=='enemy'||p.visible);
       if (!p.dead && (flags&1)) { boom(p.x,p.y); if(heard)snd('boom',1,p); }
       else if (hp<p.hp) { if(heard)snd('hit',1,p); sparks(p.x,p.y,p.aimHeight); if (p===g.player) dmgLog('−'+Math.ceil(p.hp-hp),'#ffa78b'); }
-      if (r[14]>(p.shotsFired||0)) { const tip=p.muzzle(); p.lastShot=BattleClock.date(); spawnParticles(tip.x,tip.y,'#ffb24c',5,1.2,8,tip.h); if (heard) snd(p.reportSound,1,p); }
+      if (r[14]>(p.shotsFired||0)) {
+        p.lastShot=BattleClock.date();
+        if (heard) {
+          const rims=p.modelAsset?.muzzles;
+          const tips=!rims ? [undefined] : p.salvoSize>1 ? rims : [rims[(r[14]-1)%rims.length]];
+          for (const rim of tips) { const tip=p.muzzle(rim); spawnParticles(tip.x,tip.y,'#ffb24c',5,1.2,8,tip.h); }
+          snd(p.reportSound,1,p); // one report per trigger, even for a twin salvo
+        }
+      }
       p.hp=hp; p.dead=!!(flags&1); p.spotted=!!(flags&4); p.airborne=!!(flags&8);
       p.trackBroken=!!(flags&16); p.isMoving=!!(flags&32); p.speedKmh=r[12]; p.currentTerrain=r[13]; p.shotsFired=r[14]; p.vx=r[15]; p.vy=r[16];
     }
@@ -247,7 +258,7 @@ class PlatoonMatch {
       const p=g.units[i]; if(!first && p===g.player && p.isReloading && !loading)snd('ready',.5,p); p.curMag=mag; p.isReloading=!!loading; p.nextShot=gunTime+until; p.drownTimer=water; p.kitMask=mask;
       if (p.calibration) { p.calibration.active=cal; p.calibration.until=switchIn===null?null:gunTime+switchIn; }
       if (p===g.player) {
-        for (let j=0;j<6;j++) if (mask & (1<<j)) { this.pendingKits.delete(j); payConsumable(j); }
+        for (let j=0;j<6;j++) if (mask & (1<<j)) { this.pendingKits.delete(j); markConsumable(j); }
         if (BattleView.artillery) BattleView.artillery.focus=focus;
       }
     }

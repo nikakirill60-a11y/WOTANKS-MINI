@@ -1,0 +1,20 @@
+{
+  "voice_id": "voice-02",
+  "language": "ru",
+  "reference_sha256": "e889aba51fcc97e7c1becb01b1d2794f7a2c90e83126d338d0228dfbd10b45a6",
+  "takes": {
+    "01-depot.mp3": "477f3dfa7480e886d8b37f76769fb2c3a30e2a91fcdf71fb5cf5f4b89b41465c",
+    "02-stores.mp3": "e69ea7785fc3e9ce0b8ea9fd801c79cec5379dc49d744cbd1fea5f9beff08188",
+    "03-gold.mp3": "bae909fb2a578e01f9a662f433bcb99e5a2e9220937ba0bf2e62854a82ae4a96",
+    "04-parcels.mp3": "e820e40af3c96cee8fedd8c4b5209495278fefbacac709bd1f41cc1e3b41cfb4",
+    "05-profile.mp3": "44cd761ed74df71d6d6f3548a9dc9e9346d03e654b58f57b9b999e2758948921",
+    "06-routes.mp3": "a578b3e4af6f35ad6c8bf95d08655f22f137f48c7e37b5debd8d1794436132bd",
+    "07-lights.mp3": "d8283c497fb062fd34483f0bbb0bc0eb8eabd1addcc130f25582ced6d4dade70",
+    "08-mediums.mp3": "b69f0352c6fc60cfd2aa2fbb900d666cbcaac70814ab613aed5f2495eed7efb7",
+    "09-heavies.mp3": "de14bc8a196d7270d0e281ed1570c52d0166efe50a4f59808003c6c1ad96a7db",
+    "10-finale.mp3": "7b7ec04c6f54f4a7ee9ba7039ea25b39f2bc4c0b8932eae71f92ec233a56cb14",
+    "11-rotation.mp3": "a4a10e88c482f35e4b3e57be7e11efabcf17333a778c56da0a9a4714529a8f80",
+    "12-first-shift.mp3": "845a259770cee3dfd02b0684340a56abcfef41161adf2abd7c7170e9548620b9",
+    "13-second-shift.mp3": "4323f2fc9c9e844e22cee706d4e67047fd300b466301aded827fa161b5575b01"
+  }
+}

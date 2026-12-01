@@ -8,7 +8,30 @@ const SectorFoley = (() => {
   // Pitch falls during the initial impulse. The mechanical return arrives after the report.
   const reports={ rapidfire:[.43,108,37,16,.09],shot:[.94,83,30,8.5,.19],bigshot:[1.32,65,25,5.6,.31],boom:[1.6,53,23,4.6,.38] };
   const lengths={hit:.53,rico:.68,impact:.42,collapse:1.18,smoke:.86,ready:.3,signal:.52,service:.37,splash:.82,timber:.69};
+  // One authored report per nominal bore, reused by the mixer. As the bore grows,
+  // the short bright crack gives way to a slower pressure pulse and a longer, darker tail.
+  // Damage, shell choice and magazine size never tune these sounds.
+  function gun(c,mm){
+    if(!Number.isFinite(mm) || mm<7 || mm>400)return null;
+    const weight=Math.log(mm/7)/Math.log(400/7), len=.16+.0039*mm+.26*weight;
+    const b=c.createBuffer(1,Math.ceil(rate*len),rate), d=b.getChannelData(0), noise=rng(7193+Math.round(mm*100));
+    const start=248*(7/mm)**.39, end=start*(.46-.09*weight), decay=7/len,
+      latch=.024+.00078*mm, metal=1380*(7/mm)**.34, grain=.74-.57*weight;
+    let phase=0,lp=0,low=0;
+    for(let i=0;i<d.length;i++){
+      const t=i/rate,n=noise();lp+=grain*(n-lp);low+=(.082-.053*weight)*(n-low);
+      phase+=tau*(end+(start-end)*exp(t,decay*2.8))/rate;
+      const crack=(n-lp)*(.92-.30*weight)*exp(t,82-41*weight);
+      const pulse=(.24+.44*weight)*(Math.sin(phase)+.20*Math.sin(2.12*phase))*exp(t,decay);
+      const air=(1.32*lp*exp(t,1.24*decay)+2.30*weight*low*exp(t,.64*decay));
+      const action=.20*strike(t,latch,metal,40-18*weight)+.09*strike(t,latch+.014,1.57*metal,50);
+      const tail=mm>=90 ? (.13+.14*weight)*strike(t,latch+.06,end*.91,decay*.83) : 0;
+      d[i]=Math.tanh(1.4*(crack+pulse+air+action+tail))*Math.min(1,t/.0018,(len-t)/.021);
+    }
+    return b;
+  }
   function effect(c,type){
+    if(type.startsWith('gun:'))return gun(c,Number(type.slice(4)));
     const r=reports[type],len=r?r[0]:lengths[type];if(!len)return null;
     const b=c.createBuffer(1,Math.ceil(len*rate),rate),d=b.getChannelData(0),rand=rng(731+type.charCodeAt(1)*39);
     let bass=0,body=0,phase=0;

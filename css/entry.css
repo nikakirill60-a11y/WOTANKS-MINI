@@ -1,3 +1,5 @@
+/* Only the production site build opts into cloud UI. The ZIP and PR previews stay isolated. */
+html:not([data-channel="production"]) .live-only, html[data-channel="production"] .preview-only { display:none !important; }
 /* The checkpoint is the first paint, not an overlay on an already running 3D garage. */
 #entry-screen[hidden], #ui[hidden] { display:none !important; }
 #entry-screen {
@@ -16,13 +18,13 @@
 .entry-mast,.entry-foot { display:flex; align-items:center; gap:16px; flex-shrink:0; }
 .entry-mast { min-height:clamp(70px,10vh,98px); justify-content:space-between; border-bottom:1px solid var(--hair); }
 .entry-brand { display:flex; align-items:center; gap:12px; }
-.entry-brand svg { width:30px; height:34px; color:var(--sand); }
+.entry-brand img { width:30px; height:34px; object-fit:contain; }
 .entry-brand b { font-size:clamp(18px,1.5vw,24px); font-weight:800; letter-spacing:.1em; }
 .entry-season,.entry-eyebrow,.entry-foot,.entry-actions small { font:600 11px/1.3 var(--code); letter-spacing:.12em; }
 .entry-season { color:#e1e8ec; display:flex; align-items:center; gap:12px; }
 .entry-season b { padding:5px 8px; color:var(--sand); border:1px solid #d5bb8c80; border-radius:2px; }
 .entry-content { margin:auto 0; padding:clamp(28px,6vh,72px) 0; width:min(100%,460px); }
-.entry-eyebrow { display:flex; align-items:center; gap:10px; color:var(--sand); }
+.entry-eyebrow { display:flex; flex-wrap:wrap; align-items:center; gap:10px; color:var(--sand); }
 .entry-eyebrow i { background:var(--sand); width:32px; height:2px; }
 .entry-log { color:#c0cfd7; text-underline-offset:3px; }
 .entry-log:hover,.entry-log:focus-visible { color:#fff0d4; }
@@ -61,7 +63,7 @@
   #entry-screen::before { position:relative; inset:auto; flex:1 1 0; min-height:130px; max-height:68vw; margin:0 calc(0px - var(--edge));
     background:linear-gradient(0deg,#0b151e,transparent 10%),var(--scene) 80% 70%/cover no-repeat; }
   .entry-mast { order:-1; min-height:clamp(48px,8svh,68px); }
-  .entry-brand { gap:8px; }.entry-brand svg { width:24px; height:27px; }
+  .entry-brand { gap:8px; }.entry-brand img { width:24px; height:27px; }
   .entry-season { font-size:9px; letter-spacing:.055em; gap:6px; }.entry-season b { padding:4px; }
   .entry-content { flex:none; margin:auto 0; padding:clamp(12px,2.5svh,25px) 0; width:100%; }
   #entry-title { font-size:clamp(46px,12vw,76px); margin:13px 0; }
@@ -99,3 +101,12 @@
   .entry-foot b,.entry-model strong { font-size:12px; white-space:nowrap; }
   .entry-model { font-size:9px; gap:5px; }
 }
+
+#first-sortie { width:min(430px,94vw); }
+
+#entry-film { cursor:pointer; background:transparent; border:0; }
+#film-screen { width:min(960px,96vw); }
+#film-player { display:block; width:100%; max-height:65svh; margin-top:12px; background:#101820; }
+#film-screen #film-player[hidden] { display:none; }
+#film-hint,#film-pick { margin-top:12px; color:#d4dfe5; }
+#film-pick { display:block; } #film-local { display:block; margin-top:5px; max-width:100%; }

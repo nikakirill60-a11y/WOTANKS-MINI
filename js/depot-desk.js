@@ -1,7 +1,7 @@
 // Loaded for a server-confirmed session. Nothing from this desk goes into a player's game save.
 function mountDepotDesk(owner, roster, send) {
   const button = document.createElement('button'), dialog = document.createElement('dialog');
-  button.type = 'button'; button.className = 'depot-tool'; button.id = 'depot-open'; button.textContent = 'Выдача';
+  button.type = 'button'; button.className = 'rail-key'; button.id = 'depot-open'; button.innerHTML = '<svg class="ct-icon" aria-hidden="true"><use href="#ico-box"></use></svg><span>Выдача</span>';
   button.setAttribute('aria-haspopup','dialog'); button.setAttribute('aria-controls','depot-desk');
   dialog.id = 'depot-desk'; dialog.className = 'winter-dialog'; dialog.setAttribute('aria-labelledby','depot-heading');
   dialog.innerHTML = `<header class="winter-dialog-head"><div><p class="season-kicker">АНГАР / СНАБЖЕНИЕ</p>
@@ -15,7 +15,7 @@ function mountDepotDesk(owner, roster, send) {
     <p class="winter-message" data-summary></p><div class="profile-actions"><button type="submit" class="winter-action">Проверить выдачу</button>
     <button type="button" class="winter-back" data-edit hidden>Изменить</button></div></form>
     <p class="winter-message" role="status" aria-live="polite"></p>`;
-  document.querySelector('.profile-tool').after(button); document.body.append(dialog);
+  document.getElementById('rail-profile').after(button); document.body.append(dialog);
   const $ = s => dialog.querySelector(s), form = $('form'), fields = $('fieldset'), close = $('[data-close]');
   const {recipient,kind,units,vehicle} = form.elements, submit = $('[type=submit]'), edit = $('[data-edit]');
   const summary = $('[data-summary]'), status = $('[role=status]'), key = 'ct_depot_ticket:'+owner;

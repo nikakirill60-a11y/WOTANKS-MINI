@@ -7,6 +7,7 @@ const CombatMechanics = {
   deploySmokeScreen(caster) {
     if (!GameState.gameActive || !caster || caster.dead) return;
     if (GameState.platoon && !GameState.platoon.host) { GameState.platoon.action('smoke'); return; }
+    if(!FieldStores.consume(caster,'smoke')){if(caster===GameState.player)combatMessage('Нет дымовой завесы · покупка в ангаре','#f3ba7e');return;}
     this.smokeClouds.push({
       x: caster.x,
       y: caster.y,

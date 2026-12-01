@@ -173,7 +173,10 @@ def belt(model):
     inner_x, outer_x, supports = BELTS[model]
     # Wrap both complete belts around the real sprockets and return rollers. Several source
     # loops lost whole faces (in particular the rear of the Porsche chassis) at export.
-    rollers = supports + [(z,y,r) for _,y,z,r,_ in axles(model)]
+    return belt_around(supports + [(z,y,r) for _,y,z,r,_ in axles(model)], inner_x, outer_x)
+
+
+def belt_around(rollers, inner_x, outer_x):
     n = 20
     points = sorted((z+(r+5)*cos(tau*i/n)/cos(pi/n), y+(r+5)*sin(tau*i/n)/cos(pi/n))
                     for z,y,r in rollers for i in range(n))

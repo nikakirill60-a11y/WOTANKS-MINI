@@ -26,7 +26,7 @@ const CrateModel = (() => {
   }
 
   function build(id) {
-    if (Object.hasOwn(NationalCrates.catalog,id)) return NationalCrates.build(id);
+    if (Object.hasOwn(CrateExhibits.catalog,id)) return CrateExhibits.build(id);
     if (id === 'ornament') return OrnamentModels.caseRig();
     if (!Object.hasOwn(paints,id)) throw Error('Unknown crate');
     const festive=id==='collection', shell=paints[id], frame=festive?'#273d24':'#3c4630';

@@ -116,6 +116,8 @@ def prepare(data, slug):
     import national_models
     if data['source'].startswith(national_models.ARCHIVE+' / '):
         return national_models.prepare(data)
+    if data['id'].startswith('GBS-'):
+        return 'british-special-' + data['id'][4:]  # already +Z, keep the authored pivots
     if data['id'] == 'TOLDI1':
         fit_toldi_gun(data)
     if data['id'] == 'AMX13M24':

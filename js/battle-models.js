@@ -1,5 +1,22 @@
 // Offline, on-demand mesh library. Each local .mesh.js is a fixed registration call
 // containing only whitelisted model data. No iframes, showcase pages or network fetches.
+// Presentation only. Dark steel running gear frames the warm metal; geometry, hit
+// bounds, saved IDs and all combat parameters still come from the original export.
+const VehicleFinish = (() => {
+  const gold = Object.freeze({body:'#edb642',turret:'#f6c451',gun:'#e8ae3c',tracks:'#39352f',wheels:'#d6a340'});
+  // A small local light rig supplies highlights even with the network disconnected.
+  // The depot already needs this probe; a match builds one only if a gold tank is present.
+  function probe(renderer) {
+    const room=new THREE.RoomEnvironment(), pmrem=new THREE.PMREMGenerator(renderer);
+    try {return pmrem.fromScene(room,.04,.1,100,{size:64});}
+    finally {room.dispose();pmrem.dispose();}
+  }
+  function metal(texture,side=THREE.FrontSide) {
+    return new THREE.MeshStandardMaterial({name:'Polished gold',vertexColors:true,side,
+      metalness:.92,roughness:.21,envMap:texture,envMapIntensity:1.22});
+  }
+  return {gold,probe,metal};
+})();
 const BattleModels = (() => {
   const cache = new Map(),
     waiters = new WeakMap();
@@ -85,7 +102,7 @@ const BattleModels = (() => {
     }
     return g;
   }
-  function decodePart(data,kind,positions,indices,override) {
+  function decodePart(data,kind,positions,indices,override,palette) {
     const pos = Float32Array.from(unpack(positions, Int16Array), (v) => v / 1000),
       ix = unpack(indices, Uint16Array),
       wheels = kind === 'wheels' || kind === 'tracks',
@@ -96,7 +113,7 @@ const BattleModels = (() => {
     const flat = geo.toNonIndexed(),
       position = flat.attributes.position.array,
       normal = wheels ? flat.attributes.normal.array : crease(position);
-    const paint = new THREE.Color(override || (kind === 'tracks' ? data.tracks : data.color));
+    const paint = new THREE.Color(override || palette?.[kind] || (kind === 'tracks' ? data.tracks : data.color));
     if (kind === 'wheels') paint.multiplyScalar(0.65);
     const color = new Float32Array(position.length);
     for (let i = 0; i < color.length; i += 3) paint.toArray(color, i);
@@ -106,7 +123,7 @@ const BattleModels = (() => {
   // Lift whole triangles from the two supplied groups into each axle's local
   // frame. Keep their original normals and every tyre/hub face; only repaint.
   const rubber=new THREE.Color('#151515').r; // neutral rubber black in linear colour space
-  function nativeWheel(parts, ranges, [x,y,z]) {
+  function nativeWheel(parts, ranges, [x,y,z,r], rimRatio, rim) {
     const count=ranges.reduce((n,run)=>n+run.reduce((v,len,i)=>v+(i%2?len:0),0),0)*9;
     const position=new Float32Array(count), normal=new Float32Array(count), color=new Float32Array(count);
     let offset=0;
@@ -119,23 +136,33 @@ const BattleModels = (() => {
       }
     });
     color.fill(rubber);
+    // The four Csaba tyres include an authored metal hub. Paint complete hub
+    // triangles, leaving the surrounding sidewall black and the original mesh intact.
+    if (rimRatio) for(let i=0;i<count;i+=9){
+      let hub=true;
+      for(let j=i;j<i+9;j+=3)if((position[j+1]-y)**2+(position[j+2]-z)**2>(r*rimRatio)**2){hub=false;break;}
+      if(hub)for(let j=i;j<i+9;j+=3)rim.toArray(color,j);
+    }
     return join([{position,normal,color}]).translate(-x,-y,-z);
   }
   const wheelPaint=new Map();
   function build(data) {
     const [fit,omit,nativeFaces]=WHEEL_FITS[data.id];
+    const finish=DB[data.id].finish, palette=finish==='gold' ? VehicleFinish.gold : null;
     const groups = {body:[], tracks:[], wheels:[], turret:[], gun:[]};
     data.meshes.forEach(([kind,positions,indices,override],i)=>{
-      const p=decodePart(data,kind,positions,indices,override); p.omit=omit[i]; groups[kind].push(p);
+      const p=decodePart(data,kind,positions,indices,override,palette); p.omit=omit[i]; groups[kind].push(p);
     });
     const spare=nativeFaces?.spare;
     if (spare) for (let i=0;i<spare.length;i+=2) groups.body[0].color.fill(rubber,spare[i]*9,(spare[i]+spare[i+1])*9);
     const axles=fit.map(row=>row.map(v=>v/1000));
-    if (!nativeFaces && !wheelPaint.has(data.color)) wheelPaint.set(data.color,join(STURM_WHEEL.map(
-      ([pos,ix,paint])=>decodePart(data,'wheels',pos,ix,paint))));
+    const wheelKey=palette?.wheels || data.color;
+    if (!nativeFaces && !wheelPaint.has(wheelKey)) wheelPaint.set(wheelKey,join(STURM_WHEEL.map(
+      ([pos,ix,paint])=>decodePart(data,'wheels',pos,ix,paint,palette))));
+    const rim=data.rimRatio && new THREE.Color(data.color).multiplyScalar(.64);
     const a = {
-      axles, wheel:nativeFaces ? null : wheelPaint.get(data.color),
-      nativeWheels:nativeFaces?.wheels.map((ranges,i)=>nativeWheel([groups.body[0],groups.wheels[0]],ranges,axles[i])),
+      finish, axles, wheel:nativeFaces ? null : wheelPaint.get(wheelKey),
+      nativeWheels:nativeFaces?.wheels.map((ranges,i)=>nativeWheel([groups.body[0],groups.wheels[0]],ranges,axles[i],data.rimRatio,rim)),
       sourceTriangles:data.triangles,
       hull: join([...groups.body, ...groups.tracks, ...groups.wheels]),
       turret: join(groups.turret),

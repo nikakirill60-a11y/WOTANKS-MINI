@@ -1,14 +1,20 @@
 // Presentation data only. The game defines the earned-box rewards separately.
 // Same rigid meshes for the inspection bench and offline art.
-const NationalCrates = (() => {
+const CrateExhibits = (() => {
   const pi=Math.PI, half=pi/2, cream='#f2e8ce', iron='#414647';
-  const catalog=Object.freeze({
+  const issued=Object.freeze({
     'national-ussr':   {name:'Ящик СССР',country:'СССР',series:'01',mark:'CCCP',accent:'#b49a62',kind:'Армейская укладка',detail:'Сосновые планки, стальные стяжки и красная звезда.'},
     'national-germany':{name:'Ящик Германии',country:'Германия',series:'02',mark:'DE',accent:'#9ba9b3',kind:'Инструментальный кофр',detail:'Рёбра жёсткости, скошенные углы и утопленная ручка.'},
     'national-france': {name:'Ящик Франции',country:'Франция',series:'03',mark:'FR',accent:'#d1a565',kind:'Дорожный сундук',detail:'Сводчатая синяя крышка, латунные дуги и трёхцветная кокарда.'},
     'national-sweden': {name:'Ящик Швеции',country:'Швеция',series:'04',mark:'SE',accent:'#e4c26d',kind:'Северная укладка',detail:'Ясеневые полозья, синяя эмаль и жёлтый скандинавский крест.'},
     'national-usa':    {name:'Ящик США',country:'США',series:'05',mark:'USA',accent:'#cbb48a',kind:'Авиационный кофр',detail:'Песочные панели, алюминиевые уголки и белая звезда с полосами.'},
-    'national-japan':  {name:'Ящик Японии',country:'Япония',series:'06',mark:'JP',accent:'#d68c79',kind:'Лаковый сундук',detail:'Тёмно-красный лак, верёвочные ручки и диск солнца на светлой вставке.'}
+    'national-japan':  {name:'Ящик Японии',country:'Япония',series:'06',mark:'JP',accent:'#d68c79',kind:'Лаковый сундук',detail:'Тёмно-красный лак, верёвочные ручки и диск солнца на светлой вставке.'},
+    'national-hungary':{name:'Ящик Венгрии',country:'Венгрия',series:'07',mark:'HU',accent:'#b99264',kind:'Столярный сундук',detail:'Дубовые доски, зелёные стойки и щит в цветах Венгрии. Внутри — съёмный лоток.'},
+    'national-uk':{name:'Ящик Британии',country:'Британия',series:'08',mark:'UK',accent:'#b88e65',kind:'Кофр картографа',detail:'Под крышкой с британским флагом — свёрнутые карты и кожаная папка.'}
+  });
+  const catalog=Object.freeze({...issued,
+    insignia:{name:'Футляр «Личное дело»',series:'01',mark:'FP',accent:'#b7b187',kind:'Полевой футляр',detail:'Эмалевые значки и открытки в переплётном футляре.'},
+    golden:{name:'Золотой ящик',series:'Au',mark:'AU',accent:'#e6b957',kind:'Золотой ящик',detail:'Гранёный золотой корпус, солнечная печать и бордовый бархат под крышкой.'}
   });
   Object.values(catalog).forEach(Object.freeze);
   function outline(w,d,c) {
@@ -36,7 +42,7 @@ const NationalCrates = (() => {
     C:['41 32 12 03 07 18 38 47'],P:['08 02 32 43 45 36 06'],D:['08 02 32 43 47 38 08'],
     E:['42 02 08 48','05 35'],F:['08 02 42','05 35'],R:['08 02 32 43 45 36 06','25 48'],
     S:['42 12 03 04 15 35 46 47 38 08'],U:['02 07 18 38 47 42'],A:['08 04 22 44 48','06 46'],
-    J:['02 42','32 37 28 18 07']
+    J:['02 42','32 37 28 18 07'],H:['02 08','42 48','05 45'],K:['02 08','42 05 48']
   };
   function lettering(k,word,y,z,col,height) {
     const unit=height/6, left=-(word.length*5.7-1.7)*unit/2;
@@ -223,23 +229,138 @@ const NationalCrates = (() => {
     floor(t,cedar,w-.072,d-.072,.202);partitions(t,'#a97e55',w-.079,d-.079,.264,.423,[-.32,.32],[0]);
     l.box('#ad865d',0,-.012,d,w*1.82,.025,d*1.78);
   }
+  // A Hungarian joiner's chest: tall, warm timber between green end posts,
+  // a stepped lid with a tricolour shield, and a lift-out tool till.
+  function hungarian(r){
+    const {b,l,m,n,t,w,d,h}=r, forest='#344f40', oak='#b48758', brass='#bc9758';
+    plankCase(r,[oak,'#bb9064','#ac7b50','#c29766'],forest,'#bc976b',4);
+    for(const x of [-w+.1,w-.1]){
+      b.box(forest,x,.077,0,.21,.154,d*2+.06);
+      for(const s of [-1,1]){
+        b.box(forest,x,(h+.18)/2,s*d,.168,h-.18,.082);
+        for(const y of [.32,h-.15])m.cyl(brass,x,y,s*(d+.046),.025,.024,half);
+      }
+      n.box(forest,x,.153,d,.164,.043,2*d+.024);
+    }
+    slab(l,forest,w-.18,d-.10,.147,.055,.09,d);slab(l,'#507662',w-.23,d-.15,.202,.036,.07,d);
+    // Raised shield in the lid plane (positive local Y is the back of the lid).
+    const shield=(col,pts,y)=>n.shape(col,pts,.008,0,y,d,-half,0);
+    shield(brass,[[-.34,.32],[.34,.32],[.34,-.08],[.21,-.23],[0,-.35],[-.21,-.23],[-.34,-.08]],.244);
+    shield('#ac413c',[[-.30,.28],[.30,.28],[.30,.094],[-.30,.094]],.254);
+    shield(cream,[[-.30,.094],[.30,.094],[.30,-.074],[-.30,-.074]],.254);
+    shield('#45744d',[[-.30,-.074],[.30,-.074],[.19,-.195],[0,-.305],[-.19,-.195]],.254);
+    sideGrips(m,w,.70,.18,'#4b5149');clasps(m,n,w,d,h,[-.65,.65],brass);tag(m,r.mark,.66,d+.018,brass,forest,cream);
+    partitions(t,'#896744',w-.08,d-.08,.28,.32,[-.14],[]);
+    for(const x of [-.85,-.26])t.box(forest,x,.57,0,.075,.08,2*d-.15);
+    t.box(oak,-.555,.648,0,.67,.08,2*d-.18);
+    for(const z of [-d+.12,d-.12])t.box('#a0754b',-.555,.745,z,.67,.18,.075);
+    t.rod(forest,[-.555,.83,-d+.12],[-.555,.83,d-.12],.034);
+    for(const x of [-.65,.65])l.box(oak,x,-.033,d,.13,.06,2*d-.21);
+  }
+  // The Union Flag is inlaid into one rectangular plaque. Its saltire arms
+  // end at the edges of the plaque; the red diagonals are counterchanged.
+  function unionFlag(k,y,z){
+    const a=.53,b=.265,red='#b74344',white='#f3ead7';
+    k.box('#2b415e',0,y,z,2*a,.018,2*b);
+    for(const sx of [-1,1])for(const sy of [-1,1]){
+      const stripe=(col,pts,layer)=>k.shape(col,pts.map(([x,v])=>[sx*x,sy*v]),.003,0,y+layer,z,-half,0);
+      stripe(white,[[0,0],[.10,0],[a,b-.05],[a,b],[a-.10,b],[0,.05]],.010);
+      const pts=sx===sy?[[0,0],[a,b],[a-.058,b],[0,.029]]:[[0,0],[.058,0],[a,b-.029],[a,b]];
+      stripe(red,pts,.015);
+    }
+    for(const [col,vert,horiz,dy] of [[white,.157,.138,.023],[red,.093,.078,.036]]){
+      k.box(col,0,y+dy,z,vert,.009,2*b);k.box(col,0,y+dy+.002,z,2*a,.009,horiz);
+    }
+  }
+  function british(r){
+    const {b,l,m,n,t,w,d,h}=r,blue='#35485b',brass='#c19b60',hide='#8f5439',felt='#53655b',c=.14;
+    feet(b,w-.20,d-.15,'#423d36');floor(b,blue,w,d,.13,c);
+    ring(b,blue,w-.032,d-.032,(.19+h)/2,h-.19,c,.066);
+    for(const y of [.23,h-.042])ring(m,'#78674c',w,d,y,.041,c,.043);
+    // Wide, shallow dispatch case; wraparound leather straps meet the clasps.
+    slab(l,'#493d34',w+.02,d+.014,0,.055,c,d);slab(l,'#496276',w+.018,d+.013,.055,.12,c,d);
+    for(const x of [-.84,.84]){
+      for(const face of [-1,1])m.box(hide,x,(h+.19)/2,face*d,.144,h-.19,.047);
+      n.box(hide,x,.178,d,.144,.029,2*d+.013);
+    }
+    n.box(brass,0,.19,d,1.13,.022,.60);unionFlag(n,.208,d);
+    // Rolled charts with leather bands sit beside a document file in a felt liner.
+    floor(t,felt,w-.083,d-.083,.205,c);partitions(t,'#596458',w-.095,d-.09,.27,.28,[.26],[]);
+    for(const z of [-.21,.045,.285]){
+      t.rod('#e2d0a7',[-.97,.36,z],[.15,.36,z],.085);
+      t.rod(hide,[-.49,.36,z],[-.38,.36,z],.09);
+    }
+    t.box('#a07c53',.70,.30,0,.72,.053,.65);t.box('#e1cfab',.70,.333,0,.65,.018,.56);
+    l.box(felt,0,-.012,d,w*1.79,.025,d*1.67);l.box(hide,.10,-.041,d,1.27,.037,.51);
+    sideGrips(m,w,.48,.15,brass,true);clasps(m,n,w,d,h,[-.84,.84],brass);tag(m,r.mark,.47,d+.031,brass,blue,cream);
+  }
+  // Faceted treasury coffer: fluted brass panels, a stepped crown and sun seal.
+  // All trim above the seam is in lid coordinates, not attached to the plinth.
+  function golden(r){
+    const {b,l,m,n,t,w,d,h}=r,bronze='#86622f',gold='#dfa948',pale='#f6d885',velvet='#603642',c=.205;
+    slab(b,bronze,w+.018,d+.018,.02,.115,c);slab(m,gold,w,d,.136,.065,c);
+    ring(b,'#bc8b39',w-.034,d-.034,(.20+h)/2,h-.20,c,.073);
+    for(const face of [-1,1]){
+      for(const x of [-.68,-.53,-.38,.38,.53,.68])m.box(pale,x,.56,face*d,.047,.47,.043);
+      for(const z of [-.32,-.16,0,.16,.32])m.box(gold,face*w,.56,z,.045,.47,.063);
+    }
+    for(const y of [.263,h-.055])ring(m,gold,w+.01,d+.01,y,.073,c,.046);
+    slab(l,bronze,w+.032,d+.024,0,.055,c,d);slab(n,gold,w+.027,d+.023,.057,.08,c,d);
+    slab(l,'#c59847',w-.054,d-.052,.14,.12,c,d);slab(n,pale,w-.14,d-.13,.26,.042,c*.85,d);
+    slab(l,'#856333',w-.185,d-.169,.303,.021,c*.72,d);
+    for(let i=0;i<8;i++){
+      const a=i*pi/4, points=[[0,.247],[-.04,.19],[0,.353],[.04,.19]].map(([x,v])=>[x*Math.cos(a)-v*Math.sin(a),x*Math.sin(a)+v*Math.cos(a)]);
+      n.shape(pale,points,.015,0,.332,d,-half,0);
+    }
+    n.cyl(gold,0,.344,d,.183,.029);n.cyl(pale,0,.361,d,.145,.020);n.cyl('#ad7532',0,.374,d,.118,.012);
+    const diamond=[[-.077,0],[0,.095],[.077,0],[0,-.095]];n.shape(pale,diamond,.012,0,.381,d,-half,0);
+    clasps(m,n,w,d,h,[-.62,.62],bronze);tag(m,r.mark,.56,d+.027,pale,bronze,cream);
+    floor(t,velvet,w-.085,d-.085,.211,c);ring(t,'#763f4a',w-.082,d-.082,.49,.48,c,.034);
+    partitions(t,'#874b56',w-.10,d-.10,.28,.135,[-.49,.49],[]);
+    slab(l,velvet,w-.09,d-.09,-.030,.026,c*.82,d);ring(n,gold,w-.20,d-.16,-.041,.015,c*.75,.024,d);
+  }
+  // The archive portfolio opens onto a medal tray and a stack of landscape prints.
+  function insignia({b,l,m,n,t,w,d,h,mark}) {
+    const ink='#254b4d', spine='#19383b', brass='#c6a268', edge='#e1cd99', felt='#516660', c=.08;
+    slab(b,spine,w+.025,d+.025,.025,.105,c);ring(b,'#ab9876',w-.016,d-.018,(.13+h)/2,h-.13,c,.05);
+    for(const y of [.22,.30,.38])ring(m,'#d3bc96',w-.010,d-.010,y,.021,c,.024);
+    slab(l,spine,w+.035,d+.03,0,.06,c,d);slab(l,ink,w+.02,d+.02,.06,.075,c,d);
+    // Book cloth, gilt frame and embossed double chevron on the hinged cover.
+    ring(n,brass,w-.08,d-.075,.141,.014,c,.018,d);n.box('#825344',-.83,.144,d,.23,.022,2*d);
+    for(const x of [-.92,-.74])n.box(edge,x,.160,d,.011,.008,1.94*d);
+    n.cyl(brass,.13,.151,d,.358,.027);n.cyl(ink,.13,.17,d,.31,.021);
+    for(const z of [-.095,.075])n.shape(edge,[[-.19,.085],[0,0],[.19,.085],[.16,-.001],[0,-.093],[-.16,-.001]],.015,.13,.186,d+z,-half,0);
+    floor(t,felt,w-.075,d-.071,.147,c);partitions(t,spine,w-.08,d-.075,.21,.09,[.08],[]);
+    for(const x of [-.68,-.26]) for(const z of [-.23,.18]){
+      t.cyl(brass,x,.237,z,.143,.032);t.cyl(z>0?'#b26a45':ink,x,.257,z,.109,.019);
+      t.shape(edge,[[0,.075],[.069,0],[0,-.075],[-.069,0]],.01,x,.27,z,-half,0);
+    }
+    for(let i=0;i<3;i++)t.box(i%2?'#b7a481':'#f1dec0',.60+i*.012,.235+i*.022,.02,.78,.021,.64,0,.04*i);
+    t.box('#608890',.624,.298,.02,.67,.014,.51,0,.08);t.cyl('#efcf88',.76,.311,-.10,.071,.012);
+    t.shape('#304f61',[[-.34,0],[-.13,.13],[.035,.052],[.17,.12],[.33,0]],.012,.62,.31,.17,-half,0);
+    l.box(felt,0,-.014,d,w*1.78,.025,d*1.67);l.box('#917260',0,-.04,d,.95,.022,.44);
+    clasps(m,n,w,d,h,[-.62,.65],brass);tag(m,mark,.30,d+.019,brass,ink,cream);
+  }
   const patterns={
     'national-ussr':[1.18,.67,1.22,soviet], 'national-germany':[1.06,.63,1.15,german],
     'national-france':[1.075,.67,1.03,french], 'national-sweden':[1.17,.565,.984,swedish],
-    'national-usa':[1.23,.705,.91,american], 'national-japan':[.995,.64,.903,japanese]
+    'national-usa':[1.23,.705,.91,american], 'national-japan':[.995,.64,.903,japanese],
+    'national-hungary':[1.03,.62,1.08,hungarian], 'national-uk':[1.23,.57,.79,british],
+    golden:[.97,.675,.93,golden], insignia:[1.12,.65,.46,insignia]
   };
   function build(id){
-    if(!Object.hasOwn(patterns,id))throw Error('Unknown national crate: '+id);
+    if(!Object.hasOwn(patterns,id))throw Error('Unknown crate exhibit: '+id);
     const {name,mark}=catalog[id], [w,d,h,pattern]=patterns[id];
     const group=new THREE.Group(),hinge=new THREE.Group(),cargo=new THREE.Group();
     group.name=name;hinge.name='LidHinge';hinge.position.set(0,h,-d);cargo.name='Tray';
     const b=modelKit(),l=modelKit(),m=modelKit(),n=modelKit(),t=modelKit();
     pattern({b,l,m,n,t,w,d,h,mark});
     const surface=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,metalness:.04});
-    const fittings=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.49,metalness:.32});
+    const polished=id==='golden';
+    const fittings=new THREE.MeshStandardMaterial({vertexColors:true,roughness:polished ? .34 : .49,metalness:polished ? .48 : .32});
     group.add(b.finish('Case',surface),m.finish('Case fittings',fittings),cargo,hinge);
     cargo.add(t.finish('Interior',surface));hinge.add(l.finish('Lid',surface),n.finish('Lid fittings',fittings));
     return {group,hinge,cargo,bulbs:[],glow:null,exhibit:true};
   }
-  return {catalog,build};
+  return {catalog,issued,build};
 })();

@@ -19,7 +19,7 @@ const RouletteDesk = (() => {
     const row = document.createElement('li'), name = document.createElement('b'), detail = document.createElement('small'), chance = document.createElement('strong');
     row.dataset.sector = b.key; row.style.setProperty('--prize-ink', b.color); name.textContent = b.title; chance.textContent = b.weight + '%';
     detail.textContent = b.key === 'tank' ? 'Коллекционная машина навсегда' : b.key === 'box'
-      ? `По ${num(b.weight / rules.boxes.length)}%: ${rules.boxes.map(id => NationalCrates.catalog[id].country).join(', ')}` : `${num(b.min)}–${num(b.max)} ${b.key === 'gold' ? 'G' : '₽'}`;
+      ? `По ${num(b.weight / rules.boxes.length)}%: ${rules.boxes.map(id => CrateExhibits.issued[id].country).join(', ')}` : `${num(b.min)}–${num(b.max)} ${b.key === 'gold' ? 'G' : '₽'}`;
     row.append(name, detail, chance); el('odds').append(row);
   }
   el('terms').textContent = `Танк без места ждёт в инвентаре. Если 907 уже получен или ожидает слота, вместо дубликата — ${gold(rules.duplicateGold)}.`;

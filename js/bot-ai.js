@@ -83,7 +83,7 @@ const BotAI = (() => {
         if ((t.x - u.x) ** 2 + (t.y - u.y) ** 2 <= 480 ** 2) friends++;
         continue;
       }
-      if (!t.spotted) continue;
+      if (!t.spotted || GameState.operation?.hidden(t)) continue;
       const d = Math.hypot(t.x - u.x, t.y - u.y);
       if (!b.post && d > 1250) continue;
       if (d <= 600) contacts++;
@@ -289,7 +289,7 @@ const BotAI = (() => {
       b.memory = null;
       b.aimTicks = 0;
       b.nextLook = now;
-    } else if (b.target && !b.target.spotted) {
+    } else if (b.target && (!b.target.spotted || GameState.operation?.hidden(b.target))) {
       b.target = null;
       b.aimTicks = 0;
       b.nextLook = now;

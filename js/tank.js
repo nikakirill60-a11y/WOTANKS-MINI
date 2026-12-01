@@ -114,7 +114,7 @@ class Tank {
     }
   }
 
-  get reportSound(){return this.usesMagazine && this.dmg<165 ? 'rapidfire' : this.isSPG || this.dmg>=370 ? 'bigshot' : 'shot';}
+  get reportSound(){return gunReportKey(DB[this.id]);}
 
   firingTips() {
     const rims = this.modelAsset.muzzles;
@@ -135,11 +135,16 @@ class Tank {
     if (sight && (!this.isSPG || (this === GameState.player && GameState.holdTurret) || !sight.aligned(this))) return false;
     const sh = this.roundFor(shellType);
     if (!sh) return false;
+    const tips=this.firingTips(), burst=this.op?.double?tips.concat(tips):tips;
+    if(!GameState.gameActive || !FieldStores.consume(this,FieldStores.roundKey(this,shellType),burst.length)){
+      if(this===GameState.player && GameState.gameActive && !(this.dryAt>now)){combatMessage('Недостаточно снарядов · смените тип или пополните запас в ангаре','#f7ba7c');this.dryAt=now+1500;}
+      return false;
+    }
     const speed = this.shellStep(sh);
     const base = sh.alpha === undefined ? this.dmg * sh.dMul : Math.floor(sh.alpha * this.calibration.damageScale);
-    const damage = base * getCritMultiplier(this, 'dmg') *
+    const damage = base * (this.op?.boss?1.9:1) * getCritMultiplier(this, 'dmg') *
       ((this.fieldKit?.paiokActive || (this === GameState.player && GameState.paiokActive)) ? 1.05 : 1);
-    for (const tip of this.firingTips()) {
+    for (const tip of burst) {
       const ray = this.barrelRay(tip);
       const shell = {
         ...ray, a: Math.atan2(ray.dy, ray.dx), team: this.team, shooter: this,
@@ -159,6 +164,7 @@ class Tank {
     this.lastShot = BattleClock.date();
     this.justFired = true;
     this.fireTimer = this.lastShot + 3000;
+    GameState.operation?.fired(this);
     this.curMag--;
     const multiplier =
       ((this.fieldKit?.adrenalineTimer > BattleClock.date() || (this === GameState.player && GameState.adrenalineActive)) ? 0.5 : 1) * getCritMultiplier(this, 'reload');
@@ -270,7 +276,7 @@ class Tank {
 }
 
 function canSee(obs, tgt) {
-  if (tgt.dead || obs.dead || obs === tgt) return false;
+  if (tgt.dead || obs.dead || obs === tgt || GameState.operation?.hidden(tgt)) return false;
   var d = Math.hypot(obs.x - tgt.x, obs.y - tgt.y);
   var er = (obs.vr || 350) * (1 - (tgt.camo || 0.2) * 0.7);
   if (tgt.isMoving) er *= 1.3;

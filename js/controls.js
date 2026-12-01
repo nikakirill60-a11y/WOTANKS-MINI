@@ -1,6 +1,7 @@
 function showControlModal(mode) {
   if (!GameState.owned.includes(GameState.selected)) return;
   GameState.pendingBattle = mode;
+  document.getElementById('sortie-restock').hidden = FieldStores.canLoad(DB[GameState.selected], GameState.fieldStores);
   document.getElementById('control-modal').classList.add('show');
 }
 function selectControl(type) {
@@ -176,7 +177,7 @@ const BattleInput = (() => {
           name = document.createElement('span'),
           hp = document.createElement('b');
         name.className = 'roster-name';
-        name.textContent = (u === g.player ? '★ ' : '') + (u.callsign ? u.callsign + ' · ' : '') + u.name;
+        name.textContent = (u === g.player ? '★ ' : '') + (u.callsign ? u.callsign + ' · ' : '') + u.name + (g.operation?.mode.id==='boss' ? ' · '+ArcadeOps.roles[u.op.active] : '');
         row.append(icon, name, hp);
         el(u.team === 'enemy' ? 'roster-enemies' : 'roster-allies').append(row);
         return { u, row, hp };
@@ -233,6 +234,11 @@ const BattleInput = (() => {
     g.keys[e.code] = true;
     if (e.repeat) return;
     if (state === 'relative' && e.code.startsWith('Alt')) document.body.classList.add('rest-mouse');
+    if(g.operation && ['KeyT','KeyJ','Digit1','Digit2'].includes(e.code)){
+      if(e.code==='KeyT'){g.operation.activate(g.player);return;}
+      if(e.code==='KeyJ'){g.operation.jump(g.player);return;}
+      if(g.player.dead){g.operation.choose(g.player,Number(e.code.slice(-1))-1);return;}
+    }
     if (e.code === 'Tab') showRoster(true);
     else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') toggleSight();
     else if (e.code === 'KeyE') autoAim();

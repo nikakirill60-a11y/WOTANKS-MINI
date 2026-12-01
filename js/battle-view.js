@@ -9,7 +9,7 @@ const BattleView = (() => {
     viewDirection = new T.Vector3();
   const transform = new T.Object3D(),
     tint = new T.Color();
-  let renderer, scene, camera, world, avatars, layers, noticeLoss, canvas;
+  let renderer, scene, camera, world, avatars, layers, noticeLoss, canvas, goldProbe;
   let weatherSeeds = [];
   let look, artillery,
     autoTarget,
@@ -69,6 +69,12 @@ const BattleView = (() => {
       ownMat = bodyMat.clone();
     allyMat.color.set('#d7efdf');
     enemyMat.color.set('#ffd6b4');
+    // Only gilded armour uses the reflection probe. Keep normal team tints and
+    // wreck/respawn material swaps; never recolour the rest of the scene.
+    let goldMat=null;
+    if(GameState.units.some(u=>u.modelAsset.finish==='gold')) {
+      goldProbe=VehicleFinish.probe(renderer); goldMat=VehicleFinish.metal(goldProbe.texture);
+    }
     const wreck = new T.MeshLambertMaterial({ color: '#3a3934' });
     const markerBG = new T.MeshBasicMaterial({ color: '#29342f' }),
       blue = new T.MeshBasicMaterial({ color: '#79daca' }),
@@ -77,7 +83,7 @@ const BattleView = (() => {
     for (const u of GameState.units) {
       const root = new T.Group(),
         asset = u.modelAsset,
-        mat = u === GameState.player ? ownMat : u.team === 'enemy' ? enemyMat : allyMat;
+        mat = asset.finish === 'gold' ? goldMat : u === GameState.player ? ownMat : u.team === 'enemy' ? enemyMat : allyMat;
       const hull = new T.Mesh(asset.body || asset.hull, mat),
         turret = new T.Mesh(asset.turret, mat),
         gun = new T.Mesh(asset.gun, mat);
@@ -120,26 +126,27 @@ const BattleView = (() => {
       flag.scale.setScalar(2.9);
       flag.rotation.z = Math.PI / 4;
       let plate;
-      if (u.callsign && u !== GameState.player) {
+      const markerName=u.op?.boss?'★ БОСС':u.callsign;
+      if (markerName && u !== GameState.player) {
         // The callsign sits above numerical HP and the ordinary bar. Same billboard,
         // depth test and visibility as the bar; allocate one texture, not one per hit.
         const image = document.createElement('canvas'), ctx = image.getContext('2d');
-        ctx.font = 'bold 40px sans-serif'; image.width = Math.min(600,Math.ceil(Math.max(168,ctx.measureText(u.callsign).width+20))); image.height=96;
+        ctx.font = 'bold 40px sans-serif'; image.width = Math.min(600,Math.ceil(Math.max(168,ctx.measureText(markerName).width+20))); image.height=96;
         const map = new T.CanvasTexture(image); map.colorSpace = T.SRGBColorSpace;
         const label = new T.Mesh(quad,new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
-        label.name='callsign:'+u.callsign; label.position.y=6; label.scale.set(9*image.width/96,9,1); marker.add(label);
+        label.name='callsign:'+markerName; label.position.y=6; label.scale.set(9*image.width/96,9,1); marker.add(label);
         plate={hp:null,refresh(hp) {
           if (plate.hp===hp) return; plate.hp=hp;
           const w=image.width; ctx.clearRect(0,0,w,96); ctx.textAlign='center'; ctx.lineJoin='round';
           ctx.lineWidth=6; ctx.strokeStyle='#102320';
-          for (const [text,y,font,color] of [[u.callsign,41,'bold 40px sans-serif','#c3fff0'],[hp+' / '+u.maxHp,80,'bold 30px sans-serif','#fff']]) {
+          for (const [text,y,font,color] of [[markerName,41,'bold 40px sans-serif',u.op?.boss?'#ffd286':'#c3fff0'],[hp+' / '+u.maxHp,80,'bold 30px sans-serif','#fff']]) {
             ctx.font=font; ctx.fillStyle=color; ctx.strokeText(text,w/2,y,w-8); ctx.fillText(text,w/2,y,w-8);
           }
           map.needsUpdate=true;
         }};
       } else marker.add(flag);
       scene.add(marker);
-      avatars.set(u, { root, wheels, hull, cradle, treads, turret, gun, shade, marker, plate, hp, wreck });
+      avatars.set(u, { root, wheels, hull, cradle, treads, turret, gun, shade, marker, plate, hp, wreck, mat });
     }
     bodyMat.dispose();
     const cube = new T.BoxGeometry(),
@@ -430,7 +437,7 @@ const BattleView = (() => {
         u !== g.player && u.modelAsset.far && Math.hypot(u.x - g.player.x, u.y - g.player.y) > 87 * look.zoom;
       const lod = distant ? u.modelAsset.far : u.modelAsset;
       v.root.visible = v.shade.visible = !(u === g.player && look.scoped) &&
-        !(artillery && u.team === 'enemy' && !u.visible);
+        !(u.team==='enemy' && u.op?.cloak>g.operation?.time) && !(artillery && u.team === 'enemy' && !u.visible);
       v.wheels.follow(u,u!==g.player && Math.hypot(u.x-g.player.x,u.y-g.player.y)>55*BATTLE_UNITS_PER_METRE*look.zoom);
       v.hull.geometry = lod.body || lod.hull;
       v.turret.geometry = lod.turret;
@@ -451,12 +458,12 @@ const BattleView = (() => {
       v.shade.position.set(u.x, surfaceHeight(u.x, u.y) + 0.22, u.y);
       v.shade.rotation.set(-u.groundPitch, v.root.rotation.y, u.groundRoll, 'YXZ');
       v.shade.rotateX(-Math.PI / 2);
-      if (u.dead && v.hull.material !== v.wreck) {
-        v.wheels.setMaterial(v.wreck);
-        v.hull.material = v.turret.material = v.gun.material = v.wreck;
-        if (v.treads) v.treads.material = v.wreck;
+      const wrecked=u.dead || u.op?.feign>g.operation?.time, surface=wrecked?v.wreck:v.mat;
+      if (v.hull.material !== surface) {
+        v.wheels.setMaterial(surface); v.hull.material=v.turret.material=v.gun.material=surface;
+        if(v.treads)v.treads.material=surface;
       }
-      v.marker.visible = !u.dead && u !== g.player && (u.team !== 'enemy' || u.visible);
+      v.marker.visible = !wrecked && !g.operation?.hidden(u) && u !== g.player && (u.team !== 'enemy' || u.visible);
       if (v.marker.visible) {
         v.plate?.refresh(Math.ceil(u.hp));
         v.marker.position.set(u.x, u.rideHeight + u.modelScale * u.modelAsset.height + 3, u.y);
@@ -581,7 +588,7 @@ const BattleView = (() => {
         if (o.material) for (const m of [].concat(o.material)) mats.add(m);
         if (o.isInstancedMesh) o.dispose();
       });
-      if (avatars) for (const v of avatars.values()) mats.add(v.wreck);
+      if (avatars) for (const v of avatars.values()) {mats.add(v.wreck);mats.add(v.mat);}
       if (avatars)
         for (const u of avatars.keys())
           for (const lod of [u.modelAsset, u.modelAsset.far])
@@ -593,6 +600,7 @@ const BattleView = (() => {
       for (const t of textures) t.dispose();
       for (const g of geos) g.dispose();
     }
+    goldProbe?.dispose();goldProbe=null;
     if (renderer) {
       const lost = renderer.getContext().isContextLost();
       renderer.dispose();

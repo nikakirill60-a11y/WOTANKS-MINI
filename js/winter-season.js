@@ -48,7 +48,7 @@ const WinterSeason = (() => {
       }
       if (force || day !== previousDay || r) {
         if (document.getElementById('calendar-modal').open) renderCalendar();
-        if (document.getElementById('premium-modal').open) renderPremiumShop();
+        if (document.getElementById('container-modal').open && document.getElementById('tab-tanks').classList.contains('active-tab')) renderPremiumShop();
       }
     }
     previousDay = day;

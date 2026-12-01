@@ -2,7 +2,9 @@
 // Only the publishable key is distributed; PostgreSQL authorizes the authenticated UUID.
 const Accounts = (() => {
   const url = 'https://tkkpdtfhcwwondonfjsi.supabase.co', key = 'sb_publishable_payWOUHbHzhug84GdD4K6A_GxmcFf1X';
-  const table = 'city_tanks_saves_v1', tabKey = 'ct_account_tab_v1', guestKey = 'ct_guest_tab_v1';
+  const table = 'city_tanks_saves_v1', scope = PREVIEW_16 ? '16_preview' : 'v1';
+  const tabKey = 'ct_account_tab_'+scope, guestKey = 'ct_guest_tab_'+scope;
+  let previewName = ''; // Authenticated identity, NOT a cloud-save/ranking connection.
   const el = id => document.getElementById(id);
   const atEntry = () => !el('entry-screen').hidden;
   let client, tab, player = null, busy = false, syncTimer, enterHangar;
@@ -16,7 +18,7 @@ const Accounts = (() => {
     try { if (guest) sessionStorage.setItem(guestKey,'1'); else sessionStorage.removeItem(guestKey); }
     catch { /* The choice still works for this visit with storage blocked. */ }
   }
-  const authKey = () => 'ct_auth_v1_' + tab;
+  const authKey = () => 'ct_auth_'+scope+'_' + tab;
   function sdk() {
     if (client) return client;
     // Sessions stay in this tab (including reload), not in the guest data or another user's save.
@@ -33,6 +35,7 @@ const Accounts = (() => {
     return data.session.access_token;
   }
   async function rest(p, route, method='GET', body) {
+    if (PREVIEW_16 && (p || route!=='rpc/city_tanks_standings_v1')) throw Error('Изолированная сборка');
     const authorization = p ? {Authorization:'Bearer '+await token(p)} : {};
     const r = await fetch(`${url}/rest/v1/${route}`, {method, cache:'no-store', signal:AbortSignal.timeout(9000),
       headers:{apikey:key,...authorization,'Content-Type':'application/json',Prefer:'return=representation'},
@@ -54,7 +57,8 @@ const Accounts = (() => {
     if (!rows.length) return {rev:0, data:initialProgress()};
     if (!Number.isSafeInteger(rows[0].revision) || rows[0].revision < 1) throw Error('save format');
     const raw=rows[0].progress;
-    const migrate=!Array.isArray(raw.researched) || Object.hasOwn(raw,'charges') ||
+    const migrate=!Array.isArray(raw.researched) || raw.researched.includes('TAS') ||
+      !Object.hasOwn(raw,'fieldStores') || !Object.hasOwn(raw,'appearance') || Object.hasOwn(raw,'charges') ||
       raw.inventory?.supply !== undefined || raw.inventory?.waffentrager !== undefined;
     const data=decodeProgress(raw), wins=rows[0].confirmed_wins;
     data.lifetimeWins=Number.isSafeInteger(wins) && wins>=0 ? wins : 0;
@@ -151,10 +155,15 @@ const Accounts = (() => {
     })().catch(() => { p.error = true; }).finally(() => { p.writing = null; status(p); });
     return p.writing;
   }
+  function callsign() {
+    if (PREVIEW_16) return previewName;
+    return player?.registered ? (/^[a-z0-9_]{3,24}$/.test(player.email) ? player.email : 'Танкист-'+player.id.slice(0,6)) : '';
+  }
   function ui() {
     if (keepReview && (keepReview.owner !== player || !player.conflict)) discardReview();
     el('account-form').hidden = !!player; el('cloud-profile').hidden = !player;
-    el('account-mode').textContent = player ? 'Аккаунт' : 'Гость';
+    el('account-mode').textContent = callsign() || (player ? 'Аккаунт' : 'Гость');
+    el('identity-leave').hidden = !!player; // Cloud logout must first settle or retain the pending draft.
     el('profile-email').textContent = player?.email || '';
     el('account-modal').setAttribute('aria-busy', String(busy));
     for (const node of document.querySelectorAll('#account-modal input,#account-modal button,.entry-actions button')) node.disabled = busy;
@@ -167,7 +176,7 @@ const Accounts = (() => {
     if (el('roulette-modal').open) el('roulette-modal').close();
     if (el('container-modal').open || CrateView.active) hideContainerShop();
     el('season-note').hidden = true;
-    applySettings(); updateResources(); renderTree(); renderCarousel(); updateInvCount(); updateBoosterUI();
+    ProfileDesk.rail(); applySettings(); updateResources(); renderTree(); renderCarousel(); updateInvCount(); updateBoosterUI();
   }
   const collect = (p, rev) => rest(p,'rpc/city_tanks_referral_collect_v1','POST',{expected_revision:rev});
   function createInvite(payout,gift) {
@@ -204,9 +213,17 @@ const Accounts = (() => {
       } catch { el('invite-status').textContent = 'Не удалось проверить награды. Повторите проверку при подключении.'; }
     });
   }
-  async function activate(session, welcome) {
+  async function activate(session, welcome, justRegistered = false, resume = false) {
     if (!session?.user || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(session.user.id)) throw Error('session');
     const p = {id:session.user.id, registered:!session.user.is_anonymous, email:session.user.email?.replace(/@players\.citytanks\.invalid$/,'') || 'Профиль',cached:false};
+    if (PREVIEW_16) {
+      // Identity comes only from the bundled AuthClient. Never open the production save,
+      // draft, inbox, ranking or referral ledger, even for a returning account.
+      if (!p.registered || !atEntry()) throw Error('session');
+      loadProgress(LOCAL_SAVE_KEY+':account:'+p.id, resume);
+      previewName = /^[a-z0-9_]{3,24}$/.test(p.email) ? p.email : 'Танкист-'+p.id.slice(0,6);
+      rememberGuest(false); el('account-modal').close(); enterHangar(); return;
+    }
     const draft = findDraft(p); let rewards;
     const load = async () => {
       // Don't advance a server revision underneath an unsent draft. On a clean login read the
@@ -245,20 +262,23 @@ const Accounts = (() => {
     Referrals.announce(welcome ? `Подарок за приглашение: ${Referrals.gifts[welcome]}. Уже в вашем ангаре.` :
       arrived ? 'Подарок по ссылке предназначен только для нового аккаунта.' : paid ? 'За приглашения начислено: ' + paid + '.' : '');
     message(p.conflict ? 'Черновик сохранён отдельно. Выберите, какую версию оставить.' : 'Вы вошли. Гостевой ангар сохранён отдельно.');
+    if(justRegistered && !p.conflict)offerTutorial();
   }
   function formMode(register) {
     const form = el('account-form'), password = form.elements.password;
-    form.dataset.mode = register ? 'register' : 'login'; Referrals.mode(register);
+    form.dataset.mode = register ? 'register' : 'login'; if (!PREVIEW_16) Referrals.mode(register);
     password.value = ''; password.autocomplete = register ? 'new-password' : 'current-password';
     if (register) password.minLength = 8; else password.removeAttribute('minlength');
     el('profile-title').textContent = register ? 'Регистрация' : 'Вход в аккаунт';
     el('account-intro').textContent = register ? 'Создайте личный ангар с облачным сохранением. Почта не нужна.' : 'Войдите в свой облачный ангар. В профиле можно создать ссылку для друзей.';
+    if (PREVIEW_16) el('account-intro').textContent = (register ? 'Создайте аккаунт CITY TANKS по позывному и паролю.' : 'Используйте свой аккаунт CITY TANKS.')+' Нужен интернет. Ангар 1.6 сохраняется в этом браузере отдельно от гостя и основной игры.';
     el('account-hint').textContent = register ? 'Позывной: 3–24 латинские буквы, цифры или _. Пароль — от 8 символов. Сохраните его: восстановление по почте недоступно.' : 'Для прежнего аккаунта Wot-mini вместо позывного можно указать почту.';
     el('account-submit').textContent = register ? 'Создать аккаунт' : 'Войти';
     el('account-switch').textContent = register ? 'Уже есть аккаунт' : 'Регистрация';
     el('account-message').textContent = '';
   }
   function open(mode = 'login') {
+    if (PREVIEW_16 && !atEntry()) { Hangar16.profile(); return; }
     if (GameState.gameActive || busy) return;
     if (!player) formMode(mode === 'register');
     el('entry-status').textContent = '';
@@ -310,7 +330,7 @@ const Accounts = (() => {
       // Probe tab storage before creating any account. Guest storage is never overwritten.
       const auth = sdk(); let offer;
       if (registering) {
-        offer = await Referrals.resolve();
+        offer = PREVIEW_16 ? null : await Referrals.resolve();
         const response = await fetch(url+'/functions/v1/city-tanks-register',{method:'POST',signal:AbortSignal.timeout(15000),
           headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({handle,password,...(offer && {invite:offer.code})})});
         if (!response.ok) throw Object.assign(Error('registration'),{status:response.status,code:response.status===409?'taken':response.status===422?'invalid_invite':null});
@@ -319,7 +339,7 @@ const Accounts = (() => {
       const {data,error} = await auth.signInWithPassword({email,password});
       if (error) throw error;
       form.elements.password.value = '';
-      await activate(data.session,offer?.gift);
+      await activate(data.session,offer?.gift,registering);
     });
   }
   function logout() {
@@ -400,17 +420,29 @@ const Accounts = (() => {
       Object.assign(GameState,row.data); acceptWins(p,row.data.lifetimeWins); p.snapshot = null; capture(); changedProfile(); message('Загружена облачная версия.');
     });
   }
-  function enterGuest() {
+  function enterGuest(resume = false) {
     if (busy || !atEntry()) return;
     // Another tab may have played while the checkpoint was open. Read the guest slot now.
-    loadProgress(); rememberGuest(true); enterHangar();
+    const fresh=loadProgress(LOCAL_SAVE_KEY, resume); rememberGuest(true); enterHangar();
+    if(fresh && !resume)offerTutorial();
+  }
+  async function returnToEntry() {
+    if (player || busy || atEntry() || GameState.gameActive || battleLaunch) return;
+    busy=true; el('identity-leave').disabled=true; saveProgress();
+    try { if (previewName) await sdk().signOut({scope:'local'}); }
+    catch { /* Offline exit still clears this tab's preview credentials. */ }
+    finally {
+      rememberGuest(false);
+      try { if (tab) sessionStorage.removeItem(authKey()); sessionStorage.removeItem(tabKey); } catch {}
+      client?.stopAutoRefresh(); location.reload(); // pagehide still writes to the departing slot
+    }
   }
   function init(onEnter) {
     enterHangar = onEnter;
-    Referrals.init({preview:code => rest(null,'rpc/city_tanks_invite_preview_v1','POST',{code}), create:createInvite, check:checkInvites});
+    if (!PREVIEW_16) Referrals.init({preview:code => rest(null,'rpc/city_tanks_invite_preview_v1','POST',{code}), create:createInvite, check:checkInvites});
     el('entry-login').addEventListener('click',() => open('login'));
     el('entry-register').addEventListener('click',() => open('register'));
-    el('entry-guest').addEventListener('click',enterGuest);
+    el('entry-guest').addEventListener('click',()=>enterGuest());
     el('account-switch').addEventListener('click',() => open(el('account-form').dataset.mode === 'login' ? 'register' : 'login'));
     el('account-form').addEventListener('submit',submit);
     el('account-modal').addEventListener('cancel',e => { if (busy) e.preventDefault(); });
@@ -426,6 +458,8 @@ const Accounts = (() => {
       const p=player; if (!p || busy || performance.now()-timeAt < 60000) return;
       try { const ms=await readClock(p); if (p===player) { serverTime=ms; timeAt=performance.now(); WinterSeason.refresh(true); } } catch { /* keep the last server clock */ }
     });
+    // The checkpoint is visible on first paint. Only enable choices after binding them.
+    ui();
     let resumeAuth = false, resumeGuest = false;
     try {
       tab = sessionStorage.getItem(tabKey);
@@ -434,10 +468,10 @@ const Accounts = (() => {
     } catch { /* An offline guest can still play with all storage disabled. */ }
     if (resumeAuth) run(async () => {
       const {data,error} = await sdk().getSession(); if (error || !data.session) throw error || Error('session');
-      await activate(data.session);
+      await activate(data.session, null, false, true);
     });
-    else if (Referrals.incoming) open('register');
-    else if (resumeGuest) enterGuest();
+    else if (!PREVIEW_16 && Referrals.incoming) open('register');
+    else if (resumeGuest) enterGuest(true);
   }
   // Bind the transport to this particular login. Never use a guest save or the next
   // account in the same tab. A legacy email address is not a public callsign.
@@ -482,6 +516,6 @@ const Accounts = (() => {
     if (p && Array.isArray(rows)) acceptWins(p,rows.find(r=>r.is_self && r.category==='wins')?.score);
     return rows;
   }
-  return {init,open,logout,recover,downloadDraft,capture,now,platoonConnection,startRanked,standings,
-    get callsign(){return player?.registered ? (/^[a-z0-9_]{3,24}$/.test(player.email) ? player.email : 'Танкист-'+player.id.slice(0,6)) : '';},get active(){return !!player;},get switching(){return busy;}};
+  return {init,open,logout,returnToEntry,recover,downloadDraft,capture,now,platoonConnection,startRanked,standings,
+    get callsign(){return callsign();},get active(){return !!player;},get switching(){return busy;}};
 })();

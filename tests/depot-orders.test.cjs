@@ -42,19 +42,23 @@ test('database: one bound identity, validated orders, private delivery and atomi
 
 const active=p=>p.waitForFunction(()=>Accounts.active && !Accounts.switching);
 const synced=p=>p.waitForFunction(()=>document.querySelector('#save-status').textContent==='Прогресс сохранён в облаке');
+async function accountDesk(p) {
+  await p.locator('#rail-profile').click();await p.locator('#identity-account').click();
+}
 async function login(p,name,register=false) {
   if (!await p.locator('#account-modal').isVisible()) {
     if (await p.locator('#entry-screen').isVisible()) await p.locator(register?'#entry-register':'#entry-login').click();
-    else await p.locator('.profile-tool').click();
+    else await accountDesk(p);
   }
   const form=p.locator('#account-form');
   if((await form.getAttribute('data-mode')==='register')!==register)await p.locator('#account-switch').click();
   await p.locator('#profile-handle').fill(name);await p.locator('#profile-pass').fill('fixture depot pass');await p.locator('#account-submit').click();await active(p);
+  if(await p.locator('#first-sortie').isVisible())await p.locator('#first-sortie-skip').click();
   if(await p.locator('#account-modal').isVisible())await p.locator('#account-back').click();
   await synced(p);
 }
 async function logout(p) {
-  await p.locator('.profile-tool').click();await p.getByRole('button',{name:'Выйти в гостевой ангар'}).click();
+  await accountDesk(p);await p.getByRole('button',{name:'Выйти в гостевой ангар'}).click();
   await p.waitForFunction(()=>!Accounts.active&&!Accounts.switching);await p.locator('#account-back').click();
 }
 

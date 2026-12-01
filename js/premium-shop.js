@@ -20,7 +20,7 @@ function renderPremiumShop() {
     const card = document.createElement('article'); card.className = 'offer-card'; card.dataset.id = t.id;
     // Data is exclusively from the built-in catalogue, never from user profiles.
     card.innerHTML = `<small class="season-kicker">${CONFIG.TIER_ROMAN[t.tier]} · ${CONFIG.TANK_CLASSES[t.cls]} / ${CONFIG.NATIONS[t.nat]}</small>
-      <h3>${t.n}</h3><p>${t.hp} HP · ${shotDamage(t)} урона<br>${t.speed} км/ч</p>
+      <h3>${t.n}</h3><p>${t.hp} HP · ${shotDamage(t)}${t.mag ? ' × '+t.mag : ''} урона<br>${t.speed} км/ч</p>
       <b class="offer-price">${t.price.toLocaleString('ru-RU')} G</b>`;
     card.querySelector('h3').before(vehicleThumbnail(t));
     const buy = document.createElement('button'); buy.type = 'button'; buy.className = 'winter-action';
@@ -41,5 +41,5 @@ function renderPremiumShop() {
 }
 function openPremiumShop() {
   document.getElementById('premium-status').textContent = HangarSlots.free() <= 0 ? HangarSlots.fullMessage() : '';
-  renderPremiumShop(); document.getElementById('premium-modal').showModal();
+  showContainerShop('tanks');
 }

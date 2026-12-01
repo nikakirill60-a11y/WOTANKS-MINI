@@ -2,3 +2,4 @@ db/
 supabase/
 tests/
 tools/
+dist/

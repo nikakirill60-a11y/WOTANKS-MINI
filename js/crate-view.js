@@ -137,17 +137,22 @@ const CrateView = (() => {
     // Only the game has stock/receipts. The standalone inspection gallery
     // shares the inspector but can only preview a model, never present a reward.
     const box = typeof CONTAINERS !== 'undefined' && Object.hasOwn(CONTAINERS,id) && CONTAINERS[id];
-    const model = box || (Object.hasOwn(NationalCrates.catalog,id) && NationalCrates.catalog[id]);
+    const model = box || (Object.hasOwn(CrateExhibits.catalog,id) && CrateExhibits.catalog[id]);
     if (job || !model || (!box && (count || rows.length))) return;
     const j = job = {id,name:model.name,count,frame:0,seconds:0,open:false};
     el('unpack-mode').textContent = count ? `ПРИЁМКА / КОНТЕЙНЕРОВ: ${count}` : 'КАТАЛОГ / БЕСПЛАТНЫЙ ОСМОТР';
     el('unpack-title').textContent = j.name;
     el('unpack-demo').hidden = !!count; el('unpack-back').hidden = !!count;
     el('unpack-skip').hidden = !count; el('unpack-replay').hidden = el('reward-display').hidden = true;
-    el('reward-lines').replaceChildren(...rows.map(({title,detail,vehicle,ornament,tag}) => {
+    const prize=rows.find(r=>r.cosmetic)?.cosmetic, dress=el('unpack-profile');
+    if (dress) { // The standalone no-inventory gallery has no profile action.
+      dress.hidden=!prize;dress.onclick=prize ? ()=>{close();hideContainerShop();Hangar16.profile(prize);} : null;
+    }
+    el('reward-lines').replaceChildren(...rows.map(({title,detail,vehicle,ornament,cosmetic,tag}) => {
       const row = document.createElement('div'); row.className = 'unpack-row';
-      const symbol = vehicle ? vehicleThumbnail(DB[vehicle]) : document.createElement(ornament ? 'img' : 'i');
+      const symbol = vehicle ? vehicleThumbnail(DB[vehicle]) : document.createElement(ornament || cosmetic ? 'img' : 'i');
       if (ornament) { symbol.className='reward-ornament'; symbol.alt=''; symbol.src=`assets/ornaments/${ornament}.webp`; }
+      else if (cosmetic) {const v=ProfileCollection.byId[cosmetic];symbol.className='reward-cosmetic '+v.kind;symbol.alt='';symbol.src=v.art;}
       else if (!vehicle) symbol.textContent = tag;
       const copy = document.createElement('span'), strong = document.createElement('strong'), small = document.createElement('small');
       strong.textContent = title; small.textContent = detail; copy.append(strong,small); row.append(symbol,copy); return row;

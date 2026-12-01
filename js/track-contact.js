@@ -218,6 +218,7 @@ const TrackContact = (() => {
             Math.abs(A.y - B.y) > A.r + B.r
           )
             continue;
+          if(GameState.operation?.gravity && Math.abs(a.rideHeight-b.rideHeight)>Math.max(a.modelAsset.height*a.modelScale,b.modelAsset.height*b.modelScale))continue;
           const q = overlap(A, B);
           if (!q) continue;
           const m = TrackDrive.profile(a).mass,

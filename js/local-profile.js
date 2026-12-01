@@ -1,5 +1,6 @@
-// Guest slot only. Cloud snapshots use the same field allowlist, never the guest slot. Never serialize a running match or any account credentials.
-const LOCAL_SAVE_KEY = 'ct_progress_v1';
+// Local garages (guest or the authenticated preview UUID). Cloud snapshots use the same field allowlist.
+// Never serialize a running match or any account credentials.
+const LOCAL_SAVE_KEY = PREVIEW_16 ? 'ct_progress_16_preview' : 'ct_progress_v1';
 const progressFields = Object.keys(initialProgress());
 let canSaveProgress = false;
 let lastSavedProgress = null;
@@ -74,6 +75,8 @@ function decodeProgress(data) {
   if (!isProgressObject(data)) throw new Error('Invalid save');
   const defaults = initialProgress();
   const restored = restoreField(defaults, data);
+  restored.appearance = ProfileCollection.restore(data.appearance);
+  restored.fieldStores = FieldStores.restore(data.fieldStores === undefined ? defaults.fieldStores : data.fieldStores);
   restored.owned = [...new Set(restored.owned.map(savedTankId).filter(Boolean))];
   // An explicitly sold last tank is not a new/corrupt profile. Never respawn it on reload.
   const savedEmpty = Array.isArray(data.owned) && !data.owned.length && data.selected === null;
@@ -83,11 +86,17 @@ function decodeProgress(data) {
   HangarSlots.restore(restored, !Object.hasOwn(data, 'rentalBattles'));
   // Pre-1.4.2 tracked possession, not sales. A surviving research vehicle proves
   // its prerequisite path, never a sibling, special vehicle or unrecorded sold leaf.
-  const known = new Set((Array.isArray(data.researched) ? data.researched : []).map(savedTankId)
+  const hasLedger = Array.isArray(data.researched);
+  // Move the old VII *research* entry, never its garage slot, selected ID, modules or receipts.
+  // Opening a Rohamlöveg in a modern save must not unlock the separate turreted Tas.
+  const known = new Set((hasLedger ? data.researched : []).map(id=>id==='TAS' ? 'TAS44' : savedTankId(id))
     .filter(id => id && !DB[id].source));
-  for (let id of restored.owned) if (!DB[id].source && !restored.rentalBattles[id]) {
+  for (const owned of restored.owned) {
+    if (restored.rentalBattles[owned]) continue;
+    let id = !hasLedger && owned==='TAS' ? 'TAS44' : owned;
+    if (DB[id].source) continue;
     known.add(id);
-    if (!Array.isArray(data.researched)) while ((id=researchParent(id))) known.add(id);
+    if (!hasLedger) while ((id=researchParent(id))) known.add(id);
   }
   restored.researched = [...known];
   if (!PLAYABLE_NATIONS.includes(data.curNat)) {
@@ -133,20 +142,43 @@ function progressSnapshot() {
   return JSON.stringify(Object.fromEntries(progressFields.map(key => [key, GameState[key]])));
 }
 
-function loadProgress() {
+// Review stock only. Never read or write a production profile or top up an existing preview save.
+function previewGarage(){
+  return {...initialProgress(), owned:['MS1','IS3','GB-016','T46','B25-003','B25-017'], selected:'IS3',
+    SILVER:45000,GOLD:12000,XP:6000,fieldStores:{...FieldStores.empty(),ap:30,he:12,fast:10,repair:1,med:1}};
+}
+let localSlot = LOCAL_SAVE_KEY;
+// file: storage origins are browser-defined. Some browsers lose a just-written
+// localStorage map during a fast reload. Recover only for the same resumed tab AND slot,
+// only if the primary entry is absent, never over a newer or unreadable save.
+const previewReloadKey = 'ct_reload_16_preview';
+function reloadCheckpoint(slot, resume) {
+  if (!PREVIEW_16 || location.protocol !== 'file:') return null;
+  try {
+    const copy = JSON.parse(sessionStorage.getItem(previewReloadKey));
+    sessionStorage.removeItem(previewReloadKey);
+    return resume && copy?.slot === slot && isProgressObject(copy.data) ? copy.data : null;
+  } catch { return null; }
+}
+function loadProgress(slot = LOCAL_SAVE_KEY, resume = false) {
+  localSlot = slot;
   Object.assign(GameState, initialProgress());
   let raw;
   try {
-    raw = localStorage.getItem(LOCAL_SAVE_KEY);
-    const data = raw === null ? readLegacyProgress() : JSON.parse(raw);
+    raw = localStorage.getItem(localSlot);
+    const fallback = reloadCheckpoint(slot, resume);
+    const data = raw === null ? (fallback ?? (PREVIEW_16 ? previewGarage() : readLegacyProgress())) : JSON.parse(raw);
     Object.assign(GameState, decodeProgress(data));
     canSaveProgress = true;
     lastSavedProgress = raw;
+    return raw === null && !Object.keys(data).length; // genuinely new guest, not a migrated garage
   } catch {
     // Storage can be blocked (including for file://) or contain an unreadable save. Still allow play.
     // In particular, don't replace an unreadable save with a fresh one on the first autosave.
     canSaveProgress = false;
+    if(PREVIEW_16 && raw===undefined)Object.assign(GameState,decodeProgress(previewGarage()));
     setSaveStatus(raw ? 'Не удалось прочитать прогресс · без записи' : 'Хранилище недоступно · без сохранения', true);
+    return raw === undefined; // storage blocked: allow first-visit onboarding in memory
   }
 }
 
@@ -156,7 +188,7 @@ function saveProgress() {
   try {
     const snapshot = progressSnapshot();
     if (snapshot !== lastSavedProgress) {
-      localStorage.setItem(LOCAL_SAVE_KEY, snapshot);
+      localStorage.setItem(localSlot, snapshot);
       lastSavedProgress = snapshot;
     }
     setSaveStatus('Сохранение в этом браузере', false);
@@ -168,7 +200,13 @@ function saveProgress() {
 function startAutosave() {
   saveProgress();
   setInterval(saveProgress, 5000);
-  window.addEventListener('pagehide', saveProgress);
+  window.addEventListener('pagehide', () => {
+    saveProgress();
+    if (PREVIEW_16 && location.protocol === 'file:' && canSaveProgress && !Accounts.switching) {
+      try { sessionStorage.setItem(previewReloadKey, JSON.stringify({ slot: localSlot, data: JSON.parse(progressSnapshot()) })); }
+      catch { /* The primary local save is still available when session storage is full. */ }
+    }
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') saveProgress();
   });

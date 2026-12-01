@@ -9,7 +9,7 @@ function game() {
   let ms = 500;
   const c = vm.createContext({console:{log(){}}, window:{addEventListener(){}},
     performance:{now:()=>ms}, snd(){}, spawnParticles(){}, spawnShellCasing(){}});
-  for (const src of ['models/catalog','js/tree-event','js/config','js/battle-space','js/armor-system','js/terrain','js/tank']) {
+  for (const src of ['models/catalog','js/tree-event','js/field-stores','js/profile-collection','js/config','js/battle-space','js/armor-system','js/terrain','js/tank']) {
     vm.runInContext(fs.readFileSync(path.join(root, src + '.js'),'utf8'),c);
   }
   vm.runInContext('Math.random = () => .99', c); // no criticals in the base-stat fixture
@@ -205,9 +205,9 @@ test('each vehicle uses its transparent offline WebP and data-only mesh; shared 
     assert.equal(icon.toString('ascii',12,16),'VP8X');assert.ok(icon[20]&16,t.id+' missing alpha');icons.add(require('crypto').createHash('sha256').update(icon).digest('hex'));
     const model=fs.readFileSync(path.join(root,'models',t.file),'utf8');assert.match(model,/^BattleModels\.receive\(\{/);
     const data=JSON.parse(model.slice('BattleModels.receive('.length,-3));assert.equal(data.id,t.id==='OBJ-263-X'?'OBJ-263':t.id);assert.equal(data.meshes.length,
-      ({...assaultGroups,NAT090:4,NAT095:4,NAT103:4,AMD178B:4,HOTCHKISSEBR:4,LYNX6X6:4,EBR90:4,EBR105:4,TAS:2,T55A:3,TL7OLEN:10,GPZ:4,'SU-100M1':4,'SU-101':4,'SU-122-54':4,'OBJ-2684':4,
-        'SAU-40':4,'ARL-V39':4,'AMX-AC-46':4,'AMX-AC-48':4,FOCH:4,'FOCH-155':4})[t.id] ?? 5);
-  }assert.equal(icons.size,428);assert.ok(fs.readFileSync(path.join(root,'models',DB.NAT086.thumbnail)).equals(fs.readFileSync(path.join(root,'models',DB.NAT085.thumbnail))));assert.equal(DB['OBJ-263-X'].thumbnail,DB['OBJ-263'].thumbnail);
+      ({...assaultGroups,NAT090:4,NAT095:4,NAT103:4,AMD178B:4,HOTCHKISSEBR:4,LYNX6X6:4,EBR90:4,EBR105:4,TAS:2,CSABA:4,T55A:3,TL7OLEN:10,GPZ:4,'SU-100M1':4,'SU-101':4,'SU-122-54':4,'OBJ-2684':4,
+        'GB-016':4,'GB-021':4,'GB-022':4,'GB-023':4,'GB-024':4,'GB-025':4,'GB-026':4,'SAU-40':4,'ARL-V39':4,'AMX-AC-46':4,'AMX-AC-48':4,FOCH:4,'FOCH-155':4})[t.id] ?? 5);
+  }assert.equal(icons.size,Object.keys(DB).length-2);assert.ok(fs.readFileSync(path.join(root,'models',DB.NAT086.thumbnail)).equals(fs.readFileSync(path.join(root,'models',DB.NAT085.thumbnail))));assert.equal(DB['OBJ-263-X'].thumbnail,DB['OBJ-263'].thumbnail);
   assert.ok(!fs.readdirSync(path.join(root,'models')).some(f=>f.endsWith('.html')));
 });
 
@@ -393,12 +393,12 @@ test('Hungary: an independent free root and ten furnished models; both teams use
     assert.equal(DB[t.id],t); assert.equal(t.tier,i+1); assert.equal(t.nat,'hungary'); assert.equal(t.source,undefined);
     assert.equal(t.xp,BRANCHES.ussr.routes[0][i].xp); assert.equal(researchParent(t.id),rows[i-1]?.[0]);
     const data=JSON.parse(fs.readFileSync(path.join(root,'models',t.file),'utf8').slice('BattleModels.receive('.length,-3));
-    assert.equal(data.triangles,rows[i].at(-1)); assert.equal(data.color,'#474c2e');
-    assert.equal(data.tracks,t.id==='TAS'?'#1c2019':'#2c3126');
+    assert.equal(data.triangles,rows[i].at(-1)); assert.equal(data.color,t.id==='TAS44'?'#748057':'#474c2e');
+    assert.equal(data.tracks,t.id==='TAS44'?'#383c34':'#2c3126');
     for(const team of ['player','enemy']){
       const u=new Tank(t.id,0,0,team);
       assert.deepEqual([u.id,u.name,u.hp,u.dmg,u.magSize,u.reloadTime,u.pen,u.armor,u.turretArmor,Math.round(u.baseSpeed*60*3.6/m)],rows[i].slice(0,-1));
-      assert.equal(u.canTraverseTo(Math.PI),t.id!=='TAS');
+      assert.ok(u.canTraverseTo(Math.PI));
     }
   }
   assert.ok(!BRANCHES.ussr.tanks.includes(DB.T54A));assert.notEqual(DB.T54.file,DB.T54A.file);

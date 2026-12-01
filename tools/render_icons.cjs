@@ -55,6 +55,7 @@ const { chromium } = require('../tests/node_modules/playwright-core'),
       scene.add(sun, rim);
       const cam = new T.PerspectiveCamera(12, 900 / 460, 0.1, 200),
         vec = new T.Vector3();
+      let goldProbe, gold;
       window.renderIcon = async (id) => {
         const a = await BattleModels.load(id, new AbortController().signal),
           // A more frontal view separates the two tips on the double-barrelled tanks.
@@ -62,13 +63,15 @@ const { chromium } = require('../tests/node_modules/playwright-core'),
           right = new T.Vector3().crossVectors(cam.up, dir).normalize(),
           up = new T.Vector3().crossVectors(dir, right),
           group = new T.Group();
-        const h = new T.Mesh(a.hull, mat),
-          t = new T.Mesh(a.turret, mat),
-          g = new T.Mesh(a.gun, mat);
+        if(a.finish==='gold' && !gold){goldProbe=VehicleFinish.probe(renderer);gold=VehicleFinish.metal(goldProbe.texture,T.DoubleSide);}
+        const paint=a.finish==='gold'?gold:mat;
+        const h = new T.Mesh(a.hull, paint),
+          t = new T.Mesh(a.turret, paint),
+          g = new T.Mesh(a.gun, paint);
         t.position.fromArray(a.pivot);
         g.position.fromArray(a.gunPivot);
         t.add(g);
-        const wheels=new RoadWheels(a,mat).mesh; wheels.castShadow=wheels.receiveShadow=true;
+        const wheels=new RoadWheels(a,paint).mesh; wheels.castShadow=wheels.receiveShadow=true;
         group.add(h, t, wheels);
         scene.add(group);
         group.updateMatrixWorld(true);

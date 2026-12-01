@@ -31,6 +31,8 @@ function updateResources() {
   if (xp) xp.innerText = GameState.XP;
   if (gold) gold.innerText = GameState.GOLD;
   if (silver) silver.innerText = GameState.SILVER;
+  Hangar16.refresh();
+  UpgradeDesk.refresh();
   refreshSupplyTab();
   RouletteDesk.refreshWallet();
   if (!document.getElementById('bay-research').hidden) renderTree();
@@ -66,10 +68,11 @@ function useCons(i) {
   if (!GameState.gameActive || !GameState.player || GameState.player.dead || GameState.consumables[i]) return;
   var cons = CONFIG.CONSUMABLES[i];
   if (!cons) return;
-  if (GameState.SILVER < cons.cost) { combatMessage("Нет серебра!", "#e74c3c"); return; }
+  if (!GameState.fieldStores[FieldStores.kitKeys[i]]) { combatMessage('Нет комплекта · покупка в ангаре', '#f3ba7e'); return; }
   if (GameState.platoon) { GameState.platoon.kit(i); return; }
+  if(!FieldStores.consume(GameState.player,FieldStores.kitKeys[i]))return;
   applyConsumable(GameState.player,GameState,i);
-  payConsumable(i);
+  markConsumable(i);
 }
 // Simulation effects belong to the actual driver. Only that driver's device pays,
 // once, after the host acknowledges use in its authoritative state.
@@ -83,14 +86,13 @@ function applyConsumable(p, buffs, i) {
     case 5: buffs.fuelBoostActive = true; buffs.fuelBoostTimer = BattleClock.date() + 15000; break;
   }
 }
-function payConsumable(i) {
+function markConsumable(i) {
   if (GameState.consumables[i]) return;
-  GameState.SILVER -= CONFIG.CONSUMABLES[i].cost;
   GameState.consumables[i] = true;
   const el = document.getElementById('cons' + (i + 1)), mel = document.getElementById('mcons' + (i + 1));
   el?.classList.add('used'); el?.classList.remove('ready'); mel?.classList.add('used');
   combatMessage(['🔧 Починено!','+15% HP','💉 Адреналин!','🧯 Огонь потушен!','Доп.паёк · +5% урона','Топливо 105'][i], '#c6e7c5');
-  snd('service',.65); saveProgress();
+  snd('service',.65);
 }
 
 // ========== Бустеры ==========
@@ -202,76 +204,6 @@ function unequipModule(slot) {
   saveProgress();
 }
 
-// ========== Прокачка танка ==========
-function initTankUpgrades(tid) {
-  if (!GameState.upgrades[tid]) { GameState.upgrades[tid] = { gun: 0, engine: 0, turret: 0 }; }
-  if (!GameState.upgradesBought[tid]) { GameState.upgradesBought[tid] = { gun: [true,false,false], engine: [true,false,false], turret: [true,false,false] }; }
-}
-
-function showUpgrades() {
-  var tid = GameState.selected;
-  var t = DB[tid];
-  if (!t) return;
-  initTankUpgrades(tid);
-  var u = GameState.upgrades[tid];
-  var bought = GameState.upgradesBought[tid];
-  var tier = t.tier;
-  var costs = CONFIG.UPGRADE_COSTS[tier] || CONFIG.UPGRADE_COSTS[10] || [40000, 80000];
-  var cats = [
-    { key: 'gun', icon: '🔫', title: 'Орудие', items: CONFIG.UPGRADES.gun },
-    { key: 'engine', icon: '⚙️', title: 'Двигатель', items: CONFIG.UPGRADES.engine },
-    { key: 'turret', icon: '🛡️', title: t.turretArmor == null ? 'Рубка' : 'Башня', items: CONFIG.UPGRADES.turret }
-  ];
-  var html = '<div class="upgrade-panel"><h3>📈 Прокачка: ' + t.n + ' [' + (CONFIG.TIER_ROMAN[tier] || 'XI') + ']</h3>' + rentalEquipmentNote(tid) + '<div class="upgrade-columns">';
-  for (var ci = 0; ci < cats.length; ci++) {
-    var cat = cats[ci];
-    html += '<div class="upgrade-col"><div class="upgrade-col-title">' + cat.icon + ' ' + cat.title + '</div>';
-    for (var lvl = 0; lvl < cat.items.length; lvl++) {
-      var item = cat.items[lvl];
-      var name = cat.key === 'turret' && t.turretArmor == null ? item.name.replace('башня','рубка') : item.name;
-      var isBought = bought[cat.key][lvl];
-      var isEquipped = u[cat.key] === lvl;
-      var canBuy = !isBought && lvl > 0 && bought[cat.key][lvl - 1];
-      var cost = lvl === 0 ? 0 : costs[lvl - 1];
-      var canAfford = GameState.SILVER >= cost;
-      var cardClass = 'upgrade-card';
-      if (isEquipped) cardClass += ' equipped';
-      else if (isBought) cardClass += ' bought';
-      else if (!canBuy) cardClass += ' locked';
-      html += '<div class="' + cardClass + '"><div class="upg-name">' + name + '</div><div class="upg-desc">' + item.desc + '</div>';
-      if (isEquipped) { html += '<div class="upg-btn installed">✅ Установлено</div>'; }
-      else if (isBought) { html += '<div class="upg-btn equip" onclick="equipUpgrade(\'' + tid + '\',\'' + cat.key + '\',' + lvl + ')">⚙️ Установить</div>'; }
-      else if (canBuy && canAfford) { html += '<div class="upg-btn buy" onclick="buyUpgrade(\'' + tid + '\',\'' + cat.key + '\',' + lvl + ',' + cost + ')">💰 Купить ' + cost + '💰</div>'; }
-      else if (canBuy && !canAfford) { html += '<div class="upg-btn buy no-money">💰 Нужно ' + cost + '💰</div>'; }
-      else { html += '<div class="upg-btn locked-btn">🔒</div>'; }
-      html += '</div></div>';
-    }
-  }
-  html += '</div><button class="btn btn-close" style="margin-top:15px" onclick="hideUpgrades()">❌ Закрыть</button></div>';
-  document.getElementById('upgrade-modal').innerHTML = html;
-  document.getElementById('upgrade-modal').classList.add('show');
-}
-
-function hideUpgrades() { document.getElementById('upgrade-modal').classList.remove('show'); }
-
-function buyUpgrade(tid, cat, lvl, cost) {
-  if (GameState.SILVER < cost) { alert("Недостаточно серебра!"); return; }
-  initTankUpgrades(tid);
-  GameState.SILVER -= cost;
-  GameState.upgradesBought[tid][cat][lvl] = true;
-  GameState.upgrades[tid][cat] = lvl;
-  updateResources();
-  showUpgrades();
-  saveProgress();
-}
-
-function equipUpgrade(tid, cat, lvl) {
-  initTankUpgrades(tid);
-  GameState.upgrades[tid][cat] = lvl;
-  showUpgrades();
-  saveProgress();
-}
-
 // ========== Промокод ==========
 function showPromo() {
   var modal = document.getElementById('promo-modal');
@@ -347,6 +279,7 @@ function toggleTraining() {
 // ========== Карусель танков ==========
 function renderCarousel(fromCarousel = false) {
   GarageViewer.syncSelection(fromCarousel);
+  Hangar16.refresh();
   var c = document.getElementById('tank-carousel');
   if (!c) return;
   c.innerHTML = '';
@@ -450,10 +383,6 @@ window.hideModules = hideModules;
 window.selectModule = selectModule;
 window.equipModule = equipModule;
 window.unequipModule = unequipModule;
-window.showUpgrades = showUpgrades;
-window.hideUpgrades = hideUpgrades;
-window.buyUpgrade = buyUpgrade;
-window.equipUpgrade = equipUpgrade;
 window.showPromo = showPromo;
 window.hidePromo = hidePromo;
 window.activatePromo = activatePromo;

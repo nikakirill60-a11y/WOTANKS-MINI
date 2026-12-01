@@ -37,18 +37,36 @@ let tutorialStepIndex = 0,
   tutorialSince = 0,
   tutorialPollHandle = null,
   tutorialStartingShell = 0;
+// Only entry/registration offers the lesson. Claim the offer on this profile
+// before showing it: skip, Escape, reload and an interrupted launch are final.
+function offerTutorial() {
+  if (GameState.tutorialDone || !GameState.owned.includes(GameState.selected)) return;
+  GameState.tutorialDone = true;
+  saveProgress();
+  document.getElementById('first-sortie').showModal();
+}
 async function startTutorial() {
-  if (GameState.gameActive || battleLaunch) return;
+  const intro = document.getElementById('first-sortie');
+  if (!intro.open || GameState.gameActive || battleLaunch) return false;
+  intro.close();
+  const profile = document.getElementById('account-modal');
+  if (profile.open) profile.close();
   const touch = matchMedia('(pointer: coarse)').matches;
+  const tank=DB[GameState.selected];
+  if (!tank) return false;
+  if (!FieldStores.canLoad(tank, GameState.fieldStores)) {
+    Hangar16.open('stock-desk');document.getElementById('stock-receipt').textContent='Для учебного выстрела сначала купите снаряды. Затем вернитесь в Режим → Обучение.';return false;
+  }
   GameState.controlMode = touch ? 'mobile' : 'pc';
   document.body.classList.toggle('mobile-mode', touch);
-  if (!(await startTraining())) return;
+  if (!(await startTraining())) return false;
   tutorialStepIndex = 0;
   tutorialStartingShell = GameState.curShell;
   document.body.classList.add('in-tutorial');
   document.getElementById('tutorial-overlay').style.display = 'flex';
   showTutorialStep();
   tutorialPollHandle = setInterval(pollTutorialStep, 200);
+  return true;
 }
 function showTutorialStep() {
   const step = TUTORIAL_STEPS[tutorialStepIndex];
@@ -65,7 +83,8 @@ function pollTutorialStep() {
   const step = TUTORIAL_STEPS[tutorialStepIndex];
   if (step.timed ? BattleClock.now() - tutorialSince < step.timed : !step.check?.()) return;
   tutorialStepIndex++;
-  if (TUTORIAL_STEPS[tutorialStepIndex].id === 'shell' && GameState.player.usesMagazine) tutorialStepIndex++;
+  if (TUTORIAL_STEPS[tutorialStepIndex].id === 'shell' && (GameState.player.usesMagazine || GameState.player.isSPG)) tutorialStepIndex++;
+  if (TUTORIAL_STEPS[tutorialStepIndex].id === 'cons' && !FieldStores.kitKeys.some(k=>GameState.fieldStores[k]>0)) tutorialStepIndex++;
   showTutorialStep();
 }
 function closeTutorial() {
@@ -73,8 +92,6 @@ function closeTutorial() {
   tutorialPollHandle = null;
   document.body.classList.remove('in-tutorial');
   document.getElementById('tutorial-overlay').style.display = 'none';
-  GameState.tutorialDone = true;
-  saveProgress();
 }
 function skipTutorial() {
   closeTutorial();

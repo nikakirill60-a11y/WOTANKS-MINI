@@ -40,6 +40,7 @@ async function database(t,{depot=false,beforeRanking}={}) {
       await tx.exec(source('db/depot_orders.sql'));
     });
     await db.exec(source('db/depot_catalog_02.sql'));
+    await db.exec(source('db/depot_catalog_03.sql'));
   }
   if(!depot) { // install the real catalogue without a visible fixture player in unrelated tests
     await rows('delete from auth.users where id=$1',[keeper]); keeper=null;

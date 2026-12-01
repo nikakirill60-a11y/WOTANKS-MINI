@@ -1,3 +1,5 @@
+// Only the published site opts into cloud garages. With a page present, a missing/unknown channel fails closed.
+const PREVIEW_16 = typeof document !== 'undefined' && document.documentElement?.dataset.channel !== 'production';
 // js/config.js
 // ========== КОНФИГУРАЦИЯ ИГРЫ ==========
 
@@ -17,6 +19,7 @@ const CONFIG = {
     uk: 'Британия',
     japan: 'Япония',
     china: 'Китай',
+    italy: 'Италия',
     france: 'Франция',
     sweden: 'Швеция', hungary: 'Венгрия', finland: 'Финляндия', 'new-zealand': 'Новая Зеландия'
   },
@@ -129,9 +132,10 @@ function initialProgress() {
     XP: 500, GOLD: 0, SILVER: 5000,
     researched: [STARTER_TANK], owned: [STARTER_TANK], selected: STARTER_TANK, curNat: DB[STARTER_TANK].nat,
     garageSlots: BASE_GARAGE_SLOTS, pendingVehicles: [], usedPromos: [], rentalBattles: {},
-    depotReceipts: [], fleetReceipts: [],
+    fieldStores: FieldStores.starter(), depotReceipts: [], fleetReceipts: [],
     inventory: {}, boosters: { xp: 0, gold: 0, silver: 0 }, boosterStock: { xp: 0, gold: 0, silver: 0 },
     roulette907: {spins:0, prize:'', amount:0},
+    appearance: ProfileCollection.restore(),
     tree2026: TreeEvent.counts(), treeSlots2026: TreeEvent.emptySlots(),
     modules: {}, upgrades: {}, upgradesBought: {},
     totalBattles: 0, lifetimeWins: 0, lifetimeKills: 0,
@@ -165,7 +169,7 @@ BattleClock.reset();
 const GameState = {
   ...initialProgress(),
   // Состояние игры
-  gameActive: false,
+  gameActive: false, training: false,
   controlMode: 'pc',
   pendingBattle: null,
 

@@ -45,11 +45,12 @@ const TrackDrive = (() => {
   function ride(u) {
     const t = support(u),
       k = 1 - Math.exp(-12 * dt);
+    if(GameState.operation?.gravity && !u.airborne && u.driveSpeed>6 && u.groundPitch>.045 && t.pitch<u.groundPitch-.018){u.airborne=true;u.riseSpeed=Math.min(6,u.driveSpeed*.28);}
     u.groundPitch += (t.pitch - u.groundPitch) * k;
     u.groundRoll += (t.roll - u.groundRoll) * k;
     if (u.rideHeight > t.h + 0.05 * m || u.airborne) {
       u.airborne = true;
-      u.riseSpeed -= g * dt;
+      u.riseSpeed -= g * (GameState.operation?.gravity ? .3 : 1) * dt;
       u.rideHeight += u.riseSpeed * dt * m;
       if (u.rideHeight <= t.h) {
         u.landingSpeed = Math.max(0, -u.riseSpeed);

@@ -72,6 +72,7 @@ function battleFailed(message) {
   battleNotice('3D-бой недоступен', message);
 }
 function startBattle(mode) {
+  if (mode==='event') return launchBattle(7,null,ArcadeOps.current().mode.id);
   return launchBattle(mode === 15 || mode === 10 ? mode : 7);
 }
 function startTraining() {
@@ -138,8 +139,9 @@ function makeRosters(playerId, size, random = Math.random, seats = [playerId]) {
   }
   return [allies, enemies];
 }
-async function launchBattle(teamSize, net = null) {
+async function launchBattle(teamSize, net = null, eventId = null) {
   if (GameState.gameActive || battleLaunch || !GameState.owned.includes(GameState.selected)) return false;
+  if(eventId && (net || teamSize!==7 || eventId!==ArcadeOps.current().mode.id))return false;
   AudioSystem.stopPreview();AudioSystem.unlock(); // before awaiting local meshes (mobile gesture gate)
   const ticket = (battleLaunch = new AbortController());
   GarageViewer.suspend();
@@ -198,6 +200,7 @@ async function launchBattle(teamSize, net = null) {
         driver ? {mod:getModBonuses(slot.id,driver.mods), upg:getUpgradeBonuses(slot.id,driver.upgrades)} : mine ? getAllBonuses(slot.id) : null
       );
       u.angle = u.tAngle = u.lookYaw = slot.angle;
+      u.formationSlot = slot;
       u.modelAsset = assets.get(modelKey(slot.id));
       TrackDrive.place(u);
       u.practiceTarget = !!slot.practice;
@@ -208,6 +211,7 @@ async function launchBattle(teamSize, net = null) {
       return u;
     });
     g.player = g.units[net?.me ?? 0];
+    g.operation = eventId ? new ArcadeOps.Match(eventId,g.units,g.player) : null;
     navigation.recon?.sample(g.units, 0);
     updateScale();
     const drum = g.player.usesMagazine;
@@ -231,7 +235,8 @@ async function launchBattle(teamSize, net = null) {
     document.getElementById('combat-tank').textContent = DB[playerId].n;
     const nameplate = document.getElementById('combat-callsign');
     nameplate.hidden = !g.player.callsign; nameplate.textContent = g.player.callsign || '';
-    if (!net && !training && Accounts.active) {
+    if (g.operation) document.getElementById('combat-sector').textContent = g.operation.mode.name + ' · 7 × 7';
+    if (!net && !training && !g.operation && Accounts.active) {
       const rank = await Accounts.startRanked(map,teams);
       if (ticket.signal.aborted) { rank?.cancel(); return false; }
       soloRank = rank;
@@ -320,7 +325,7 @@ function endBattle(won) {
   const note=document.getElementById('result-ranked'), visit=++resultVisit;
   note.hidden=true;
   if (won && !GameState.training && !Accounts.active) GameState.lifetimeWins++; // offline guest only
-  if (won && !GameState.training && Accounts.active && !GameState.platoon) {
+  if (won && !GameState.training && !GameState.operation && Accounts.active && !GameState.platoon) {
     note.hidden=false;
     note.textContent=rank ? 'Проверяем победу для рейтинга…' : 'Бой без рейтинга: сервер не подтвердил выезд. Награды сохранены.';
     rank?.finish(GameState.player,GameState.units).then(status=>{
@@ -337,6 +342,7 @@ function endBattle(won) {
   document.getElementById('result-title').style.color = won ? '#2ecc71' : '#e74c3c';
 
   const lines = [`Урон: ${Math.floor(GameState.battleDmg)}`, `Фрагов: ${GameState.battleKills}`];
+  if(GameState.operation){const op=GameState.operation;lines.unshift(op.mode.name+(op.mode.id==='boss'?` · ${op.score.join(' : ')}`:''));}
   const resultNote = document.getElementById('result-tree');
   if (rewards) {
     const { silver, xpReward, goldReward, xpMul, silverMul, goldMul, tree, nationalBox } = rewards;
@@ -364,7 +370,8 @@ function endBattle(won) {
 function backToGarage() {
   ++resultVisit; soloRank?.cancel(); soloRank=null;
   if (typeof Platoons !== 'undefined') Platoons.detach();
-  GameState.platoon = null;
+  GameState.platoon = null; GameState.operation=null;
+  document.getElementById('event-hud').hidden=true;
   document.body.classList.remove('drum-equipped', 'spg-equipped');
   if (battleLaunch) {
     battleLaunch.abort();
@@ -395,7 +402,8 @@ function backToGarage() {
   document.getElementById('battle-notice').hidden = true;
   document.body.classList.remove('mobile-mode');
   document.getElementById('result-screen').classList.remove('show');
-  document.getElementById('ui').style.display = 'flex';
+  document.getElementById('ui').style.display = '';
+  Hangar16.refresh();
   document.getElementById('hud').style.display = 'none';
   document.getElementById('mobile-controls').classList.remove('show');
 

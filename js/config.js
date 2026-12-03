@@ -130,7 +130,7 @@ const BASE_GARAGE_SLOTS = 10;
 function initialProgress() {
   return {
     XP: 500, GOLD: 0, SILVER: 5000,
-    researched: [STARTER_TANK], owned: [STARTER_TANK], selected: STARTER_TANK, curNat: DB[STARTER_TANK].nat,
+    researched: [STARTER_TANK], owned: [STARTER_TANK], favorites: [], selected: STARTER_TANK, curNat: DB[STARTER_TANK].nat,
     garageSlots: BASE_GARAGE_SLOTS, pendingVehicles: [], usedPromos: [], rentalBattles: {},
     fieldStores: FieldStores.starter(), depotReceipts: [], fleetReceipts: [],
     inventory: {}, boosters: { xp: 0, gold: 0, silver: 0 }, boosterStock: { xp: 0, gold: 0, silver: 0 },

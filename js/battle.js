@@ -90,8 +90,8 @@ function makeRosters(playerId, size, random = Math.random, seats = [playerId]) {
   if (!legal) throw Error('Во взводе нужны машины одного или соседних уровней.');
   const tier = DB[playerId].tier;
   let [low, high] = legal;
-  // A mixed platoon already fixed BOTH tiers. Otherwise draw exactly once for
-  // the whole match. At I/X the unavailable neighbour folds into same-tier.
+  // A mixed platoon already fixes the match band. Otherwise draw once for the
+  // whole match. At I/X the unavailable neighbour folds into same-tier.
   if (humans.every(id => DB[id].tier === tier)) {
     const roll = random();
     if (roll < .5) low = high = tier;
@@ -101,43 +101,114 @@ function makeRosters(playerId, size, random = Math.random, seats = [playerId]) {
   const pool = LISTED_TANKS.filter(t => t.tier >= low && t.tier <= high &&
     (!t.source || t.source === 'premium' || t.source === 'collection'));
   const count = (m, key) => m.get(key) || 0;
-  function deal(fixed) {
-    const team = Array.from({length:size}, (_, i) => fixed[i] || null);
-    const models = new Map(), nations = new Map();
-    let left = size, lowLeft = low === high ? size : Math.floor(size/2);
-    function seat(id) {
-      const t = DB[id];
-      models.set(id, count(models,id)+1); nations.set(t.nat, count(nations,t.nat)+1);
-      if (t.tier === low) lowLeft--;
-      left--;
+  const roleKey = id => TankRoles.matchKey(id) || DB[id].cls;
+  const bucket = id => `${DB[id].tier}:${roleKey(id)}`;
+  const index = length => Math.min(length - 1, Math.floor(random() * length));
+  function shuffle(values) {
+    for (let i=values.length-1; i>0; i--) {
+      const j=Math.min(i,Math.floor(random()*(i+1)));
+      [values[i],values[j]]=[values[j],values[i]];
     }
-    // Reserve actual human seats first, even when the middle platoon seat is vacant.
+    return values;
+  }
+  function tierPlan(fixed, target = null) {
+    const team = Array.from({length:size}, (_, i) => fixed[i] || null),
+      open = team.map((id,i) => id ? -1 : i).filter(i => i >= 0),
+      remaining = new Map();
+    let choices = [];
+    if (target) {
+      for (const t of target) remaining.set(t,count(remaining,t)+1);
+      for (const id of team.filter(Boolean)) {
+        const t=DB[id].tier, n=count(remaining,t);
+        if (!n) throw Error('Взвод не помещается в распределение уровней боя.');
+        remaining.set(t,n-1);
+      }
+      for (const [t,n] of remaining) for (let i=0;i<n;i++) choices.push(t);
+    } else if (low === high) choices = Array(open.length).fill(low);
+    else {
+      const fixedLow=team.filter(id=>id && DB[id].tier===low).length,
+        fixedHigh=team.filter(id=>id && DB[id].tier===high).length,
+        targetLow=Math.max(fixedLow,Math.min(size-fixedHigh,Math.floor(size/2)));
+      choices=Array(targetLow-fixedLow).fill(low).concat(Array(size-targetLow-fixedHigh).fill(high));
+    }
+    if (choices.length !== open.length) throw Error('Не удалось распределить уровни команды.');
+    shuffle(choices);
+    const tiers=team.map(id=>id ? DB[id].tier : null);
+    open.forEach((slot,i)=>tiers[slot]=choices[i]);
+    return tiers;
+  }
+  function deal(fixed, tiers, opposing = null) {
+    const team = Array.from({length:size}, (_, i) => fixed[i] || null),
+      models = new Map(), nations = new Map(), roles = new Map();
+    function seat(id) {
+      const t=DB[id];
+      models.set(id,count(models,id)+1); nations.set(t.nat,count(nations,t.nat)+1);
+      roles.set(bucket(id),count(roles,bucket(id))+1);
+    }
+    // Keep human seats fixed, including a gap in the middle of a platoon.
     team.filter(Boolean).forEach(seat);
     for (let i=0; i<size; i++) if (!team[i]) {
-      const want = lowLeft === left || (lowLeft > 0 && random()*left < lowLeft) ? low : high;
-      // Independent sides, equal tier counts. Use each distinct model before
-      // repeats; among them prefer unrepresented nations.
-      let best = Infinity, choices = [];
-      for (const t of pool) if (t.tier === want) {
-        const score = (size+1)*count(models,t.id) + count(nations,t.nat);
-        if (score < best) { best = score; choices = []; }
-        if (score === best) choices.push(t.id);
+      const want=tiers[i], candidates=pool.filter(t=>t.tier===want);
+      if (!candidates.length) throw Error(`Нет доступной техники ${want} уровня для ростера.`);
+      let options=candidates;
+      if (opposing) {
+        // Match the most under-represented class/role. Relax it only at the
+        // last slots if nation coverage would otherwise become impossible.
+        const byRole=new Map();
+        for (const t of candidates) byRole.set(bucket(t.id),count(byRole,bucket(t.id))+1);
+        const deficit=key=>count(opposing.roles,key)-count(roles,key);
+        let bestDeficit=-Infinity;
+        for (const key of byRole.keys()) bestDeficit=Math.max(bestDeficit,deficit(key));
+        const unrepresented=candidates.filter(t=>!nations.has(t.nat));
+        let rolePool=candidates.filter(t=>deficit(bucket(t.id))===bestDeficit);
+        if (unrepresented.length) {
+          const freshDeficit=Math.max(...unrepresented.map(t=>deficit(bucket(t.id)))),
+            nationsNeeded=Math.min(size,PLAYABLE_NATIONS.length),
+            mustAddNation=nations.size<nationsNeeded && size-i<=nationsNeeded-nations.size;
+          if (freshDeficit===bestDeficit || mustAddNation) {
+            rolePool=unrepresented.filter(t=>deficit(bucket(t.id))===freshDeficit);
+          }
+        }
+        const byChoice=new Map();
+        for (const t of rolePool) byChoice.set(bucket(t.id),count(byChoice,bucket(t.id))+1);
+        const wanted=[...byChoice.keys()];
+        const desired=wanted.length===1 ? wanted[0] : (()=>{
+          let draw=random()*wanted.reduce((n,key)=>n+count(byChoice,key),0);
+          for (const key of wanted) {draw-=count(byChoice,key);if(draw<0)return key;}
+          return wanted.at(-1);
+        })();
+        options=rolePool.filter(t=>bucket(t.id)===desired);
+        // Prefer a different model on the other side whenever the same role
+        // has a reserve. Reuse remains possible, so identical matchups aren't banned.
+        const unused=options.filter(t=>!models.has(t.id));
+        const fresh=unused.filter(t=>!opposing.teamIds.has(t.id));
+        if (fresh.length && random()<.8) options=fresh;
+        else if (unused.length) options=unused;
       }
-      seat(team[i] = choices[Math.floor(random()*choices.length)]);
+      let best=Infinity, choices=[];
+      for (const t of options) {
+        const score=(size+1)*count(models,t.id)+count(nations,t.nat);
+        if (score<best) {best=score;choices=[];}
+        if (score===best) choices.push(t.id);
+      }
+      const id=choices[index(choices.length)];
+      team[i]=id;seat(id);
     }
     return team;
   }
-  const allies = deal(seats), enemies = deal([]);
-  if (enemies.every(id => allies.includes(id))) {
-    // Avoid mirrored lists when a reserve exists, without widening the match,
-    // changing the tier split or reducing the number of represented nations.
+  const alliesTiers=tierPlan(seats), allies=deal(seats,alliesTiers),
+    alliedRoles=new Map();
+  for (const id of allies) alliedRoles.set(bucket(id),count(alliedRoles,bucket(id))+1);
+  const opposing={roles:alliedRoles,teamIds:new Set(allies)},
+    enemiesTiers=tierPlan([],alliesTiers), enemies=deal([],enemiesTiers,opposing);
+  if (enemies.every(id=>allies.includes(id))) {
     for (const t of pool) if (!allies.includes(t.id)) {
-      const i = enemies.findIndex(id => DB[id].tier === t.tier && (DB[id].nat === t.nat || !enemies.some(other => DB[other].nat === t.nat) ||
-        enemies.filter(other => DB[other].nat === DB[id].nat).length > 1));
-      if (i >= 0) { enemies[i] = t.id; break; }
+      let i=enemies.findIndex(id=>DB[id].tier===t.tier && bucket(id)===bucket(t.id));
+      if (i<0) i=enemies.findIndex(id=>DB[id].tier===t.tier);
+      if (i>=0) {enemies[i]=t.id;break;}
     }
   }
-  return [allies, enemies];
+  return [allies,enemies];
 }
 async function launchBattle(teamSize, net = null, eventId = null) {
   if (GameState.gameActive || battleLaunch || !GameState.owned.includes(GameState.selected)) return false;

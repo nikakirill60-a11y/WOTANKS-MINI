@@ -169,6 +169,19 @@ def zrinyi(blob):
     assert len(rig.rollers)==22
     return rig
 
+def seal_turret_seat(d):
+    """The exported hull has no roof between its side rails across the turret seat.
+    z -380..1460 mm, x ±1220 mm, roof line y 2030 mm (the turret ring height).
+    The turret skirt starts below this line, so the opening shows around a turning turret.
+    Add one flat, upward-facing panel. Idempotent: skipped once a seal part is present."""
+    from model_fit import append_part, triples
+    sealed = any(m[0] == 'body' and len(triples(m[2], '<HHH')) == 2 for m in d['meshes'])
+    if d['id'] != 'TAS44' or sealed:
+        return d
+    verts = [(-1220, 2030, -380), (-1220, 2030, 1460), (1220, 2030, 1460), (1220, 2030, -380)]
+    append_part(d, 'body', verts, [(0, 1, 2), (0, 2, 3)])
+    return d
+
 def tas(blob):
     ps=glb(blob);ring=np.array([0,2030,818]);joint=ring+[0,420,1290];rig=Rig(ring,joint,'#748057')
     for _,v,f in ps[:4]:
@@ -201,5 +214,6 @@ if __name__=='__main__':
             b=z.read(member);assert sha256(b).hexdigest()==digest, 'Changed source: '+member
             build={'CSABA':csaba,'NIMROD':nimrod,'ZRINYI2':zrinyi,'TAS44':tas}[model]
             d=build(b).export(member,model,{'body':7600,'wheel':220,'turret':1500,'gun':1500} if model=='TAS44' else {})
+            if model=='TAS44': d=seal_turret_seat(d)
             (ROOT/'models'/(slug+'.mesh.js')).write_text('BattleModels.receive('+json.dumps(d,ensure_ascii=False,separators=(',',':'),allow_nan=False)+');\n',encoding='utf-8')
             print(model,d['triangles'],len(d['wheelSegments']),'wheel seats')

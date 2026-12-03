@@ -13,6 +13,30 @@ def encode(rows, fmt):
     return base64.b64encode(b''.join(struct.pack(fmt, *row) for row in rows)).decode('ascii')
 
 
+def box_faces(lo, hi):
+    """Closed box as (vertices, triangles) in mm. Every face is wound so its normal points away from the centre."""
+    corners = [(x, y, z) for z in (lo[2], hi[2]) for y in (lo[1], hi[1]) for x in (lo[0], hi[0])]
+    quads = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    centre = [(a + b) / 2 for a, b in zip(lo, hi)]
+    tris = []
+    for q in quads:
+        a, b, c, d = q
+        face = [sum(corners[i][k] for i in q) / 4 for k in range(3)]
+        for t in ((a, b, c), (a, c, d)):
+            p, r, s = (corners[i] for i in t)
+            n = [(r[1]-p[1])*(s[2]-p[2])-(r[2]-p[2])*(s[1]-p[1]), (r[2]-p[2])*(s[0]-p[0])-(r[0]-p[0])*(s[2]-p[2]), (r[0]-p[0])*(s[1]-p[1])-(r[1]-p[1])*(s[0]-p[0])]
+            if sum(n[k]*(face[k]-centre[k]) for k in range(3)) < 0:
+                t = (t[0], t[2], t[1])
+            tris.append(t)
+    return corners, tris
+
+
+def append_part(data, kind, corners, tris):
+    """Add one closed part to the exported mesh list. It goes last, so existing omit/wheel indices stay valid."""
+    data['meshes'].append([kind, encode(corners, '<hhh'), encode(tris, '<HHH')])
+    data['triangles'] = data.get('triangles', 0) + len(tris)
+
+
 def fit_toldi_gun(data):
     # In this export the gun vertices carry their own height above the old
     # hinge. Rebase to the barrel axis and close the small gap at rest.

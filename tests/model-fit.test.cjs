@@ -238,3 +238,37 @@ test('barrels physically meet their mount through pitch and recoil, including op
     }
   }
 });
+
+// Regression: the turret ring must sit on the hull roof itself. A pivot inside the
+// hull buries the breech and gun trunnion (the earlier T-70 and Comet pivots were
+// 0.56 m and 0.53 m under the roof). Roof heights are measured from the hull
+// triangles under the turret ring; heights are the published overall heights.
+test('T-70 and Comet: turret ring seats on the hull roof, trunnion clears it, and overall height matches the published figure', () => {
+  for (const [slug, roofMm, heightM] of [
+    ['national-002', 1362, 2.0], // T-70: onwar.com / ww2-weapons.com, 2.0 m
+    ['british-011', 1599, 2.68] // Comet A34: armytanks.org, 2.68 m
+  ]) {
+    const d = read(slug),
+      hull = mesh(d, 'body'),
+      turret = mesh(d, 'turret');
+    const faces = hull.faces.map((f) => f.map((i) => hull.verts[i]));
+    const base = turret.verts.filter((v) => v[1] <= 5),
+      ringRadius = Math.max(...base.map((v) => Math.hypot(v[0], v[2])));
+    const [, py, pz] = d.pivot.map((v) => v * 1000);
+    assert.equal(Math.round(py), roofMm, slug + ' pivot is not on the measured roof');
+    assert.equal(pz, 0);
+    // Every eighth of the ring rests on the roof within 8 mm (the roof itself varies by ~6 mm).
+    for (let deg = 0; deg < 360; deg += 45) {
+      const a = (deg * Math.PI) / 180,
+        r = ringRadius * 0.7,
+        roof = beltHeights(faces, Math.cos(a) * r, Math.sin(a) * r).find((y) => Math.abs(y - py) <= 8);
+      assert.ok(roof !== undefined, `${slug}: ring point at ${deg}° is not on the roof`);
+    }
+    // The gun trunnion must be well above the roof, not buried in the hull.
+    assert.ok(py + d.gunPivot[1] * 1000 >= roofMm + 200, slug + ' trunnion buried in the hull');
+    // Dense turret top, ignoring two stray vertices at ~2.1 m; the published overall height is ±0.15 m.
+    const tops = turret.verts.map((v) => v[1]).sort((p, q) => p - q),
+      top = d.pivot[1] + tops[Math.floor(tops.length * 0.99)] / 1000;
+    assert.ok(Math.abs(top - heightM) <= 0.15, `${slug} height ${top.toFixed(2)} m, expected about ${heightM} m`);
+  }
+});

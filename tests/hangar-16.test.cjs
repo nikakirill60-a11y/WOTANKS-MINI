@@ -74,6 +74,8 @@ for (const mobile of [false, true])
       await click(p, '[data-tank-id="GB-016"].tank-slot .slot-select');
       await p.waitForFunction(() => DepotView.stats()?.id === 'GB-016');
       assert.equal(await p.locator('#bay-name').textContent(), 'Cromwell');
+      assert.equal(await p.locator('.tank-slot[data-tank-id="GB-016"] .slot-cls').innerText(), 'СТ · 2.1');
+      assert.match(await p.locator('#bay-meta').innerText(), /Роль 2\.1 · Универсальный · типовой вариант/);
       await click(p, '#bay-research-tab');
       assert.ok(await p.locator('#bay-research').isVisible());
       assert.equal(await p.locator('#nat-buttons [aria-pressed=true]').getAttribute('data-nation'), 'uk');

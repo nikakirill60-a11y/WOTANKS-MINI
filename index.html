@@ -49,6 +49,7 @@
     <span class="entry-model">НА ЗАСТАВКЕ <i>/</i> <strong>САУ «Объект 261»</strong></span>
   </footer>
 </main>
+<dialog id="compare-dialog" class="winter-dialog compare-dialog" aria-labelledby="compare-title"><form method="dialog"><header class="winter-dialog-head"><div><p class="season-kicker">АНГАР / СРАВНЕНИЕ</p><h2 id="compare-title">Две машины рядом</h2></div><button class="winter-back">Закрыть</button></header></form><div class="compare-pick"><select id="compare-a" aria-label="Первая машина"></select><span aria-hidden="true">против</span><select id="compare-b" aria-label="Вторая машина"></select></div><table id="compare-table" class="compare-table"></table></dialog>
 <dialog id="film-screen" class="winter-dialog" aria-labelledby="film-title">
   <header class="winter-dialog-head"><div><p class="season-kicker">CITY TANKS / ТРЕЙЛЕР 1.6</p><h2 id="film-title">Перед выездом</h2></div><form method="dialog"><button class="winter-back">Назад</button></form></header>
   <video id="film-player" controls playsinline preload="none" aria-label="Трейлер обновления 1.6" hidden></video>
@@ -518,7 +519,7 @@
 
     <div class="hangar-alerts"><p id="sale-status" role="status" hidden></p><p id="referral-notice" role="status" hidden></p><p id="season-note" role="status" hidden></p></div>
   </main>
-  <section id="tank-carousel-container" aria-label="Ваша техника"><div class="fleet-line"><div class="fleet-heading"><svg class="ct-icon" aria-hidden="true"><use href="#ico-fleet"></use></svg><h2>Техника</h2><b id="fleet-count" title="Занято слотов / всего"></b><button id="fleet-pending" onclick="openInventoryTab()" hidden></button><i></i><span class="deck-step"><button id="fleet-prev" aria-label="Предыдущие машины">‹</button><button id="fleet-next" aria-label="Следующие машины">›</button></span></div><div id="tank-carousel"></div></div>
+  <section id="tank-carousel-container" aria-label="Ваша техника"><div class="fleet-line"><div class="fleet-heading"><svg class="ct-icon" aria-hidden="true"><use href="#ico-fleet"></use></svg><h2>Техника</h2><b id="fleet-count" title="Занято слотов / всего"></b><button id="fleet-pending" onclick="openInventoryTab()" hidden></button><i></i><div class="fleet-tools" role="search"><input id="fleet-search" type="search" placeholder="Найти в ангаре: название, нация, класс, роль" aria-label="Поиск по технике"><button id="fleet-fav-only" type="button" aria-pressed="false" title="Показать только избранное">★ Избранное</button><button id="fleet-compare-open" type="button">Сравнить</button></div><span class="deck-step"><button id="fleet-prev" aria-label="Предыдущие машины">‹</button><button id="fleet-next" aria-label="Следующие машины">›</button></span></div><div id="tank-carousel"></div></div>
     <button type="button" id="bay-research-tab" aria-controls="bay-research" aria-pressed="false"><span class="branch-art" aria-hidden="true"><svg class="ct-icon" aria-hidden="true"><use href="#ico-branch"></use></svg></span><span class="ct-label">ИССЛЕДОВАНИЯ</span><b>Древо развития</b><svg class="ct-icon" aria-hidden="true"><use href="#ico-next"></use></svg></button></section>
   <footer class="station-footer"><span><i class="ct-led"></i> АНГАР ГОТОВ</span><span class="camera-hint"><svg class="ct-icon" aria-hidden="true"><use href="#ico-mouse"></use></svg> Тяните для обзора <i>·</i> Колесо — масштаб</span><span class="preview-only">ПРЕДПРОСМОТР <b>V 1.6</b></span><span class="live-only"><a class="bay-film" href="CITY-TANKS-1.6-TRAILER.mp4" target="_blank" rel="noopener">Трейлер 1.6</a></span></footer>
 </div>
@@ -666,6 +667,7 @@
 </section>
 
     <script src="models/catalog.js"></script>
+    <script src="js/tank-roles.js"></script>
     <script src="js/tree-event.js"></script>
     <script src="js/field-stores.js"></script>
     <script src="js/arcade-ops.js"></script>
@@ -713,6 +715,7 @@
     <script src="js/shell-ui.js"></script>
     <script src="js/garage-viewer.js"></script>
     <script src="js/research-tree.js"></script>
+    <script src="js/fleet-tools.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/upgrade-desk.js"></script>
     <script src="js/roulette-desk.js"></script>

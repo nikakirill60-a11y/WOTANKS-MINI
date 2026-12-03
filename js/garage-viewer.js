@@ -8,8 +8,9 @@ const GarageViewer = (() => {
   let inspecting = true;
 
   function description(tank) {
-    const term = HangarSlots.rentalTerm(tank.id);
-    return [CONFIG.NATIONS[tank.nat], CONFIG.TIER_ROMAN[tank.tier] + ' ур.', classNames[tank.cls], term && 'Аренда: ' + term]
+    const term = HangarSlots.rentalTerm(tank.id),
+      role = TankRoles.label(tank);
+    return [CONFIG.NATIONS[tank.nat], CONFIG.TIER_ROMAN[tank.tier] + ' ур.', classNames[tank.cls], role && 'Роль ' + role, term && 'Аренда: ' + term]
       .filter(Boolean)
       .join(' · ');
   }
@@ -45,8 +46,8 @@ const GarageViewer = (() => {
     const tank = DB[selectedId];
     el('bay-kind').textContent = ({collection:'КОЛЛЕКЦИОННАЯ МАШИНА',premium:'ПРЕМИУМ-МАШИНА',advent:'НАГРАДА АДВЕНТА'})[tank.source] || 'ИССЛЕДУЕМАЯ МАШИНА';
     el('bay-name').textContent = tank.n;
-    el('bay-meta').textContent =
-      description(tank) + (tank.salvo ? ` · Залп: ${tank.salvo} × ${shotDamage(tank)}` : tank.mag ? ` · ${magazineName(tank)}: ${tank.mag} × ${shotDamage(tank)}` : '');
+    const meta=description(tank) + (tank.salvo ? ` · Залп: ${tank.salvo} × ${shotDamage(tank)}` : tank.mag ? ` · ${magazineName(tank)}: ${tank.mag} × ${shotDamage(tank)}` : '');
+    el('bay-meta').textContent=meta; el('bay-meta').title=meta;
     if (showingId === selectedId) return;
     request?.abort();
     const ticket = new AbortController();
@@ -99,7 +100,8 @@ const GarageViewer = (() => {
         el('bay-kind').textContent = 'МОЯ ТЕХНИКА'; el('bay-meta').textContent = 'Ни одной машины для выезда';
       } else describeSelection(DB[id]);
     }
-    el('dispatch-meta').textContent = id ? description(DB[id]) : ''; // balance can change without changing selection
+    const meta=id?description(DB[id]):'';
+    el('dispatch-meta').textContent=meta; el('dispatch-meta').title=meta; // balance can change without changing selection
     el('fleet-count').textContent = `${GameState.owned.length} / ${GameState.garageSlots}`;
     const waiting = el('fleet-pending');
     waiting.hidden = !GameState.pendingVehicles.length;

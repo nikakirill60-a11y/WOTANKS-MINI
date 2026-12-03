@@ -293,6 +293,7 @@ function renderCarousel(fromCarousel = false) {
     var id = sorted[si];
     var t = DB[id];
     if (!t) continue;
+    if (!FleetTools.matches(id)) continue;
     var slot = document.createElement('div');
     slot.className = 'tank-slot' + (GameState.selected === id ? ' selected' : '');
     slot.dataset.tankId = id;
@@ -301,7 +302,9 @@ function renderCarousel(fromCarousel = false) {
     select.className = 'slot-select';
     select.setAttribute('aria-label', 'Выбрать для боя: ' + t.n);
     const term = HangarSlots.rentalTerm(id);
-    const description = CONFIG.NATIONS[t.nat] + (term ? ' · Аренда: ' + term : '');
+    const role = TankRoles.of(t),
+      description = [CONFIG.NATIONS[t.nat], TankRoles.classes[t.cls], role && 'Роль ' + TankRoles.label(t), term && 'Аренда: ' + term]
+        .filter(Boolean).join(' · ');
     select.setAttribute('aria-description', description);
     select.title = t.n + ' · ' + description;
     select.setAttribute('aria-pressed', String(GameState.selected === id));
@@ -351,12 +354,14 @@ function renderCarousel(fromCarousel = false) {
     nameEl.innerText = t.n;
     var clsEl = document.createElement('span');
     clsEl.className = 'slot-cls';
-    clsEl.innerText = CONFIG.TANK_CLASSES[t.cls];
+    clsEl.innerText = role ? `${TankRoles.shortClasses[t.cls]} · ${role.code}` : CONFIG.TANK_CLASSES[t.cls];
+    clsEl.title = role ? `${TankRoles.classes[t.cls]} · ${TankRoles.label(t)}` : CONFIG.TANK_CLASSES[t.cls];
     info.appendChild(tierEl);
     info.appendChild(nameEl);
     info.appendChild(clsEl);
     select.append(wrap, info);
     slot.appendChild(select);
+    FleetTools.decorate(slot, id);
     c.appendChild(slot);
   }
 }

@@ -26,6 +26,20 @@ def seat_gun(data):
             data['gunPivot'][1] = .225
 
 
+def add_gun_mantlet(data):
+    """Turbo's turret front is open around the gun: a front-on ray through x ±400 mm, y 175..575 mm
+    passes the plate and hits the inside wall. Fill that opening with a mantlet, a closed block
+    from the gun seat (z 1430 mm) forward to z 1740 mm, where the surrounding front plates sit.
+    The barrel comes out of its face. Appended last, so the body/wheel omit indices stay valid."""
+    from model_fit import append_part, box_faces, triples
+    masked = any(m[0] == 'turret' and len(triples(m[2], '<HHH')) == 12 for m in data['meshes'])
+    if data['id'] != 'NAT063' or masked:
+        return data
+    corners, tris = box_faces((-400, 60, 1430), (400, 600, 1740))
+    append_part(data, 'turret', corners, tris)
+    return data
+
+
 def prepare(data):
     if data['id'] == 'NAT009':
         # The export's yaw joint is inside the chassis. Its deck has a 20-sided
@@ -42,6 +56,7 @@ def prepare(data):
         gun[1] = encode(((x,y,z-rear) for x,y,z in points), '<hhh')
         data['gunPivot'][2] += rear/1000
         seat_gun(data)
+    add_gun_mantlet(data)
     return 'national-' + data['id'][3:]
 
 

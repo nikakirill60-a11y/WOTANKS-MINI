@@ -23,7 +23,10 @@ function game() {
   });
   for (const file of [
     'models/catalog',
+    'js/tank-roles',
     'js/tree-event',
+    'js/field-stores',
+    'js/profile-collection',
     'js/config',
     'js/battle-space',
     'js/battle-ground',
@@ -47,7 +50,7 @@ function game() {
     vm.runInContext(readFileSync(path.join(root, file + '.js'), 'utf8'), ctx, { filename: file });
   }
   return vm.runInContext(
-    '({DB,LISTED_TANKS,PLAYABLE_NATIONS,makeRosters,BOT_CLEARANCE,BATTLE_UNITS_PER_METRE,BattleRecon,BattleMaps,BattleNavigation,battleFormation,BotAI,GameState,Tank,damageWall,canSee,teamSees,CombatMechanics,WeatherEngine,TrackDrive,getTerrainAt,nearestBattleWall,crossesMapRect})',
+    '({DB,LISTED_TANKS,PLAYABLE_NATIONS,TankRoles,makeRosters,BOT_CLEARANCE,BATTLE_UNITS_PER_METRE,BattleRecon,BattleMaps,BattleNavigation,battleFormation,BotAI,GameState,Tank,damageWall,canSee,teamSees,CombatMechanics,WeatherEngine,TrackDrive,getTerrainAt,nearestBattleWall,crossesMapRect})',
     ctx
   );
 }
@@ -198,7 +201,7 @@ function fixture(api, id) {
   }
   const nav = new api.BattleNavigation(a),
     g = api.GameState;
-  Object.assign(g, { arena: a, navigation: nav, walls: a.walls, terrainZones: a.zones });
+  Object.assign(g, { gameActive:true, arena: a, navigation: nav, walls: a.walls, terrainZones: a.zones });
   function vehicle(x, y, team, id = 'T26') {
     const u = new api.Tank(id, x, y, team);
     u.modelAsset = {
@@ -247,7 +250,7 @@ test('separate rosters: every player model and size, all research nations, premi
         // the Finnish Advent tank is still a human-only seat. Keep the existing
         // coverage of at least seven different nations when the deal permits.
         const represented = new Set(team.map(id => DB[id].nat));
-        assert.ok(represented.size >= Math.min(size, PLAYABLE_NATIONS.length));
+        assert.ok(represented.size >= Math.min(size, PLAYABLE_NATIONS.length), `${player.id} ${size} ${side?'enemy':'ally'}: ${[...represented].join(',')}`);
       }
       if (pool.some(t=>band.has(t.tier) && !allies.includes(t.id)))
         assert.ok(enemies.some(id => !allies.includes(id)), player.id+' '+size+' distinct sets with a reserve');
@@ -262,8 +265,23 @@ test('separate rosters: every player model and size, all research nations, premi
     allies.add(a.slice().sort().join()); enemies.add(b.slice().sort().join());
     if(b[0]==='MS1')sameFirst++; if(a.includes('GPZ'))spgCount[0]++;if(b.includes('GPZ'))spgCount[1]++;
   }
-  assert.ok(enemies.size>30 && allies.size>30 && sameFirst>0 && sameFirst<350, 'variety, not a compulsory counterpart or a model ban');
+  assert.ok(enemies.size>30 && allies.size>30 && sameFirst>0 && sameFirst<350, `variety, not a compulsory counterpart or a model ban: ${allies.size}/${enemies.size} shared-first ${sameFirst}`);
   assert.ok(spgCount.every(n=>n>0 && n<400));assert.equal(JSON.stringify([g.owned,g.rentalBattles,g.usedPromos]),owned);
+});
+
+test('opposing rosters mirror tiered class roles and high-tier subclasses without copying vehicle IDs', () => {
+  const {DB,TankRoles,makeRosters}=game();
+  const roleCounts=team=>{
+    const counts=new Map();
+    for(const id of team){const key=`${DB[id].tier}:${TankRoles.matchKey(id)}`;counts.set(key,(counts.get(key)||0)+1);}
+    return [...counts].sort(([a],[b])=>a.localeCompare(b));
+  };
+  for(const [id,seed] of [['T26',3],['T46',2],['IS',4],['IS7',6]]){
+    let state=seed;const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296),
+      [allies,enemies]=makeRosters(id,7,random,[id]);
+    assert.deepEqual(roleCounts(enemies),roleCounts(allies),id+' class/role balance');
+    assert.ok(enemies.some(other=>!allies.includes(other)),id+' should vary models rather than copy the team');
+  }
 });
 
 test('one 50/25/25 band for both teams; boundaries fold to same tier, adjacent and sparse human seats stay legal', () => {
@@ -307,6 +325,48 @@ test('formation uses both actual rosters: bot SPGs spawn at their own base, scou
       }
     }
   }
+});
+
+test('tier-VI–X roles drive passive scouts, active scouts, flankers, rear support, snipers and assault SPGs', () => {
+  const create=(id,team='ally',x=null,y=0)=>{
+    const api=game(),{a,nav,vehicle}=fixture(api),home=a.bases[team==='enemy'?1:0],u=vehicle(x??home.x,y,team,id);
+    api.BotAI.attach(u,{side:team==='enemy'?1:0,index:0,lane:1},nav);
+    return {api,nav,u,vehicle};
+  };
+  const tick=({api,nav,u},now=1)=>{api.BotAI.beginTick(nav,now);api.BotAI.step(u,now);};
+
+  const passive=create('T71CMCD');
+  assert.equal(passive.u.bot.role,'1.1');assert.equal(passive.u.bot.scoutStyle,'passive');
+  assert.ok(passive.u.bot.supportPost);tick(passive);
+  assert.equal(passive.u.bot.mode,'passiveScout');
+  assert.ok(Math.hypot(passive.u.bot.goal.x-passive.u.bot.supportPost.x,passive.u.bot.goal.y-passive.u.bot.supportPost.y)<1e-6);
+
+  const active=create('T37');
+  assert.equal(active.u.bot.role,'1.1');assert.equal(active.u.bot.scoutStyle,'active');
+  assert.equal(active.u.bot.supportPost,null);tick(active);
+  assert.equal(active.u.bot.mode,'survey');assert.ok(active.u.bot.firstSurvey);
+
+  const flank=create('T49'),contact=flank.vehicle(260,0,'enemy');contact.spotted=true;
+  tick(flank);assert.equal(flank.u.bot.role,'1.2');assert.equal(flank.u.bot.mode,'flank');
+  assert.equal(flank.u.bot.target,contact);assert.ok(flank.u.bot.goal);
+  assert.ok(Math.hypot(flank.u.bot.goal.x-contact.x,flank.u.bot.goal.y-contact.y)>70);
+
+  const sniper=create('K91'),seen=sniper.vehicle(100,0,'enemy');seen.spotted=true;
+  tick(sniper);assert.equal(sniper.u.bot.role,'2.4');assert.equal(sniper.u.bot.mode,'sniper');
+  assert.ok(sniper.u.bot.supportPost);
+  assert.ok(Math.hypot(sniper.u.bot.goal.x-sniper.u.bot.supportPost.x,sniper.u.bot.goal.y-sniper.u.bot.supportPost.y)<1e-6);
+
+  const support=create('T69');tick(support);
+  assert.equal(support.u.bot.role,'2.2');assert.equal(support.u.bot.mode,'support');
+  assert.ok(Math.hypot(support.u.bot.goal.x-support.u.bot.supportPost.x,support.u.bot.goal.y-support.u.bot.supportPost.y)<1e-6);
+
+  const artillery=create('GWE100');
+  assert.equal(artillery.u.bot.behavior,'artillery');assert.ok(artillery.u.bot.post);
+  tick(artillery);assert.equal(artillery.u.bot.mode,'base');
+  const assaultSPG=create('OBJ261V4');
+  assert.equal(assaultSPG.u.bot.role,'5.3');assert.equal(assaultSPG.u.bot.behavior,'assault');
+  assert.equal(assaultSPG.u.bot.post,null);tick(assaultSPG);
+  assert.equal(assaultSPG.u.bot.mode,'advance');assert.ok(assaultSPG.u.bot.goal);
 });
 
 test('mobile bots hold a usable position, regroup when outnumbered or low on HP and resume after danger clears', () => {
@@ -387,7 +447,7 @@ test('bot artillery on either side stays at its post, uses only team sightings a
     assert.equal(gun.bot.target,t);assert.equal(g.bullets.length,0,'friendly too near the board cursor');
     ally.dead=true;
     for(let i=401;i<=520;i++)tick(i);
-    assert.equal(g.bullets.length,1);const shot=g.bullets[0];assert.ok(shot.arc && shot.shooter===gun && gun.isReloading);
+    assert.equal(g.bullets.length,1,'SPG fires after the cursor is clear of friendly vehicles');const shot=g.bullets[0];assert.ok(shot.arc && shot.shooter===gun && gun.isReloading);
     assert.equal(gun.nextShot,16500);assert.equal(gun.x,home.x);assert.equal(gun.y,home.y);
     t.spotted=false;const old=gun.bot.board.x;t.x+=dir*110;
     for(let i=521;i<=600;i++)tick(i);

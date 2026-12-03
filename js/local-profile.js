@@ -81,6 +81,8 @@ function decodeProgress(data) {
   // An explicitly sold last tank is not a new/corrupt profile. Never respawn it on reload.
   const savedEmpty = Array.isArray(data.owned) && !data.owned.length && data.selected === null;
   if (!restored.owned.length && !savedEmpty) restored.owned = defaults.owned;
+  // Favourites only ever point at machines the player still owns (sold or lost ones are dropped).
+  restored.favorites = [...new Set(restored.favorites)].filter((id) => restored.owned.includes(id) && DB[id]).slice(-60);
   restored.depotReceipts = [...new Set(restored.depotReceipts.filter(DepotMail.validTicket))].slice(-32);
   restored.selected = savedTankId(data.selected);
   HangarSlots.restore(restored, !Object.hasOwn(data, 'rentalBattles'));

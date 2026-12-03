@@ -5,52 +5,51 @@ const BotAI = (() => {
   let plansLeft = 0;
   const turn = (to, from) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
   const limit = (v, n) => Math.max(-n, Math.min(n, v));
+  const roleRanges = Object.freeze({
+    '1.1':245,'1.2':145,'1.3':185,'2.1':190,'2.2':255,'2.3':170,'2.4':310,
+    '3.1':165,'3.2':135,'3.3':250,'3.4':190,'4.1':325,'4.2':145,'4.3':245,
+    '4.4':205,'5.2':245,'5.3':145
+  });
+  function roleStage(slot, nav, fraction) {
+    const arena=nav.arena, home=arena.bases[slot.side], away=arena.bases[1-slot.side],
+      dx=away.x-home.x, dy=away.y-home.y, d=Math.hypot(dx,dy)||1,
+      ax=dx/d, ay=dy/d, lx=-ay, ly=ax,
+      middle=Math.floor((arena.hubs?.length||3)/2), lane=(slot.lane??middle)-middle,
+      index=slot.index||0, spread=arena.spread||70,
+      offset=lane*spread*.72+(index%2?1:-1)*Math.min(44,spread*.28),
+      n=nav.nearest(home.x+dx*fraction+lx*offset,home.y+dy*fraction+ly*offset);
+    return n<0?null:nav.point(n);
+  }
   function attach(u, slot, nav) {
     if (!nav.recon) nav.recon = new BattleRecon(nav);
-    const hub = nav.arena.hubs[slot.lane];
-    const post = u.isSPG ? { x:u.x, y:u.y } : null;
-    const scout = !!slot.scout && !post;
-    // Supporters open in the same five corridors, but not at a scout's exact
-    // destination or at each other's parking spot. Then they also survey sectors.
-    const offset = ((slot.index % 3) - 1) * 76,
-      side = slot.side ? 1 : -1;
-    const opening = post || scout ? null : nav.point(
-      nav.nearest(hub.x + offset * side, hub.y + side * ((slot.index % 4) - 1.5) * 54)
-    );
+    const spec=DB[u.id], role=TankRoles.of(u.id), behavior=role?.behavior || (u.isSPG?'artillery':slot.scout?'scout':'universal'),
+      hub=nav.arena.hubs[slot.lane]||nav.arena.hubs[Math.floor(nav.arena.hubs.length/2)],
+      post=u.isSPG && behavior==='artillery' ? {x:u.x,y:u.y} : null,
+      scout=!post && (role ? behavior==='scout' : !!slot.scout),
+      scoutStyle=role?.code==='1.1' && spec.camo>=.31 && spec.speed<65 ? 'passive':'active',
+      flankPoint=behavior==='flank' ? roleStage(slot,nav,.68) : null,
+      supportPost=['support','sniper','artillery-support'].includes(behavior) || scoutStyle==='passive'
+        ? roleStage(slot,nav,scoutStyle==='passive' ? .34 : behavior==='sniper' ? .22 : .36) : null;
+    // Role lanes use the public map bases and legal navigation cells. No bot
+    // gets a hidden target position while choosing its opening route.
+    const slotIndex=slot.index||0, offset=((slotIndex%3)-1)*76, side=slot.side?1:-1;
+    let opening;
+    if(post||behavior==='scout') opening=null;
+    else if(behavior==='flank') opening=flankPoint;
+    else if(supportPost) opening=supportPost;
+    else if(role && ['assault','breakthrough'].includes(behavior)) opening=roleStage(slot,nav,.52);
+    else opening=nav.point(nav.nearest(hub.x+offset*side,hub.y+side*((slotIndex%4)-1.5)*54));
+    const ideal=roleRanges[role?.code] ?? 155+(spec.cls==='ht'?70:25)+(slotIndex%3)*12;
     u.bot = {
-      order: slot.index * 2 + slot.side,
-      side: slot.side,
-      scout, hub, opening, post,
-      board: post ? new ArtillerySight(nav.arena.bounds, post) : null,
-      regroupUntil: 0,
-      rally: null, stand: null,
-      openingDistance: Infinity,
-      openingUntil: 0,
-      firstSurvey: scout,
-      sector: -1,
-      skipSector: -1,
-      radio: null,
-      mode: post ? 'base' : 'advance',
-      ideal: 155 + (DB[u.id].cls === 'ht' ? 70 : 25) + (slot.index % 3) * 12,
-      target: null,
-      memory: null,
-      open: false,
-      aimTicks: 0,
-      nextLook: 1 + ((slot.index * 3) % 16),
-      path: [],
-      at: 0,
-      goal: null,
-      planAfter: 0,
-      revision: -1,
-      steerAt: 0,
-      heading: u.angle,
-      blocked: 0,
-      backup: 0,
-      crowded: false,
-      yieldUntil: 0,
-      sideStep: null,
-      shift: false,
-      shell: 0
+      order:slotIndex*2+slot.side, side:slot.side, role:role?.code||null,
+      roleExplicit:!!role?.explicit, behavior, scoutStyle, scout, hub, opening, post, flankPoint, supportPost,
+      board:post?new ArtillerySight(nav.arena.bounds,post):null,
+      regroupUntil:0, rally:null, stand:null, openingDistance:Infinity, openingUntil:0,
+      firstSurvey:scout && scoutStyle!=='passive', sector:-1, skipSector:-1, radio:null,
+      mode:post?'base':'advance', ideal, target:null, memory:null, open:false, aimTicks:0,
+      nextLook:1+((slot.index*3)%16), path:[], at:0, goal:null, planAfter:0, revision:-1,
+      steerAt:0, heading:u.angle, blocked:0, backup:0, crowded:false, yieldUntil:0,
+      sideStep:null, shift:false, shell:0
     };
   }
   function beginTick(nav, now) {
@@ -71,6 +70,15 @@ const BotAI = (() => {
     const k = Math.min(1, 230 / d);
     const n = nav.nearest(u.x + dx * k, u.y + dy * k);
     return n < 0 ? null : nav.point(n);
+  }
+  // Flank only a currently spotted contact; never infer the location of a hidden tank.
+  function flankTarget(t,b,nav) {
+    const home=nav.arena.bases[t.team==='enemy'?1:0], dx=home.x-t.x, dy=home.y-t.y,
+      d=Math.hypot(dx,dy)||1, side=b.order%2?1:-1,
+      reach=Math.max(90,Math.min(220,b.ideal*.85)), lateral=Math.max(45,b.ideal*.55),
+      x=t.x+dx/d*reach-dy/d*side*lateral, y=t.y+dy/d*reach+dx/d*side*lateral,
+      n=nav.nearest(x,y);
+    return n<0?null:nav.point(n);
   }
   function observe(u, b, now) {
     const previous = b.target;
@@ -320,6 +328,8 @@ const BotAI = (() => {
         b.yieldUntil = now + 90;
       }
       b.shift = false;
+      const supportDistance=b.supportPost?Math.hypot(u.x-b.supportPost.x,u.y-b.supportPost.y):0,
+        atSupport=!b.supportPost||supportDistance<28;
       if (b.stand) {
         mode = 'lastStand';
         // Fight on contact; don't flee on reload or chase a fading sighting.
@@ -329,6 +339,21 @@ const BotAI = (() => {
         // Hold an available shot, otherwise fall back a short distance, not all
         // the way across the map. Still use ordinary movement and shot checks.
         if (!b.open || closeAlly || u.isReloading || d < stand) dest = rally;
+      } else if (b.behavior==='sniper') {
+        mode='sniper';
+        if(!atSupport)dest=b.supportPost; // hold the authored rear firing lane; do not chase through cover
+        else if(d<stand*.62)dest=rallyPoint(u,b,t,nav);
+      } else if (b.scoutStyle==='passive') {
+        mode='passiveScout';
+        if(!atSupport)dest=b.supportPost;
+        else if(d<stand*.62)dest=rallyPoint(u,b,t,nav);
+      } else if (b.behavior==='support' || b.behavior==='artillery-support') {
+        mode='support';
+        if(!atSupport && (!b.open || d<stand*.72))dest=b.supportPost;
+        else if(atSupport && d<stand*.62)dest=rallyPoint(u,b,t,nav);
+      } else if (b.behavior==='flank' && d>stand*1.1) {
+        mode='flank';
+        dest=flankTarget(t,b,nav);
       } else if (b.open && d < stand * 0.62) {
         mode = 'space';
         dest = { x: u.x - (dx / d) * 85, y: u.y - (dy / d) * 85 };
@@ -361,6 +386,10 @@ const BotAI = (() => {
       u.slewDriver(1 / 60);
     } else if (cautious) {
       mode = 'regroup'; dest = rally;
+    } else if (b.behavior==='sniper' || b.scoutStyle==='passive' || b.behavior==='support' || b.behavior==='artillery-support') {
+      mode=b.behavior==='sniper'?'sniper':b.scoutStyle==='passive'?'passiveScout':'support';
+      if(b.supportPost && Math.hypot(u.x-b.supportPost.x,u.y-b.supportPost.y)>28)dest=b.supportPost;
+      else b.memory=null;
     } else {
       if (b.opening) {
         const d = Math.hypot(u.x - b.opening.x, u.y - b.opening.y);

@@ -27,8 +27,9 @@ function driveIntent() {
 function updatePlayer() {
   const g = GameState, p = g.player;
   const {forward,turn,brake} = driveIntent();
-  const assist = !turn && !forward && !brake && !g.holdTurret && !p.isMoving ? BattleView.artillery?.steer(p) : 0;
-  TrackDrive.step(p, forward, turn || assist || 0, brake);
+  // The hull never turns by itself to meet an artillery cursor outside the mount's traverse:
+  // the sight shows the blocked state and the driver must steer.
+  TrackDrive.step(p, forward, turn || 0, brake);
   BattleInput.consumeLook();
   BattleView.stepPlayer(1 / 60);
   if (g.mouseDown || g.mobileFireActive) firePlayer();

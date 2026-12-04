@@ -35,12 +35,18 @@ async function driveOn(mapId) {
     await page.waitForFunction(() => ['locked', 'relative'].includes(BattleInput.state), null, { timeout: 15000 });
     const at = () => page.evaluate(() => ({ x: GameState.player.x, y: GameState.player.y }));
     const before = await at();
+    // Hold W until the tank has covered a metre, not for a fixed time: under load the
+    // headless renderer runs slow frames and the simulation advances less per second.
     await page.keyboard.down('w');
-    await page.waitForTimeout(12000);
+    let moved = 0;
+    const deadline = Date.now() + 60000;
+    while (moved <= 1 && Date.now() < deadline) {
+      await page.waitForTimeout(1000);
+      const now = await at();
+      moved = Math.hypot(now.x - before.x, now.y - before.y) / 9; // world units → metres
+    }
     await page.keyboard.up('w');
-    await page.waitForTimeout(300);
-    const after = await at();
-    return Math.hypot(after.x - before.x, after.y - before.y) / 9; // world units → metres
+    return moved;
   } finally {
     await browser.close();
   }

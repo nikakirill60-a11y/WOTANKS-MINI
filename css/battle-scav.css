@@ -1,0 +1,8 @@
+/* «Мусорщики»: строка состояния рейда поверх боя. */
+.scav-hud {
+  position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+  padding: 6px 14px; border: 1px solid rgba(255, 210, 150, 0.45);
+  background: rgba(20, 22, 18, 0.82); color: #f1e2c4;
+  font: 600 13px/1.2 system-ui, sans-serif; letter-spacing: 0.02em; pointer-events: none; z-index: 40;
+}
+.scav-hud[hidden] { display: none; }

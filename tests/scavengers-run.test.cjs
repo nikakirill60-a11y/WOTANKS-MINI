@@ -1,0 +1,72 @@
+// «Мусорщики» в бою: режим запускается из меню, танк жжёт топливо, подбирает ящики,
+// а вывоз у ворот не засчитывается, пока игрок не отъехал.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { chromium } = require('playwright-core');
+
+const index = pathToFileURL(process.env.CITY_TANKS_INDEX || path.resolve(__dirname, '../index.html')).href;
+
+test('scavengers run: fuel burns, crates are picked up, gate does not extract at spawn', { timeout: 300000 }, async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    args: ['--no-sandbox', '--no-zygote', '--single-process', '--disable-gpu',
+      '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    await page.goto(index, { waitUntil: 'load', timeout: 60000 });
+    const start = Date.now();
+    while (Date.now() - start < 30000 &&
+      await page.evaluate(() => document.getElementById('entry-guest').disabled))
+      await page.waitForTimeout(300);
+    await page.evaluate(() => document.getElementById('entry-guest').click());
+    await page.waitForFunction(() => document.getElementById('entry-screen').hidden, null, { timeout: 30000 });
+
+    // Запуск через меню: выбрать «Мусорщики» и подтвердить выезд.
+    await page.evaluate(async () => {
+      await startBattle('scav');
+      const t = Date.now();
+      while (!GameState.gameActive && Date.now() - t < 90000) await new Promise((r) => setTimeout(r, 250));
+    });
+    assert.equal(await page.evaluate(() => GameState.gameActive), true, 'battle started');
+    assert.equal(await page.evaluate(() => GameState.player.id), 'NAT095', 'starter hull for the run');
+    assert.equal(await page.evaluate(() => document.getElementById('scav-hud').hidden), false, 'HUD visible');
+
+    await page.waitForTimeout(1500);
+    const s0 = await page.evaluate(() => ScavengersRun.state());
+    assert.ok(s0.crates > 20, `crates on the streets: ${s0.crates}`);
+    assert.equal(s0.litres, 220);
+
+    // Топливо расходуется, когда танк едет.
+    await page.evaluate(() => document.getElementById('resume-input').click());
+    await page.waitForFunction(() => ['locked', 'relative'].includes(BattleInput.state), null, { timeout: 15000 });
+    await page.keyboard.down('w');
+    await page.waitForTimeout(8000);
+    await page.keyboard.up('w');
+    const s1 = await page.evaluate(() => ScavengersRun.state());
+    assert.ok(s1.litres < s0.litres, `fuel burned: ${s0.litres} → ${s1.litres}`);
+
+    // Подбор ящика: телепорт на ближайший ящик (координаты в метрах → мир ×9).
+    const crate = s1.crates;
+    await page.evaluate(() => {
+      const c = ScavengersRun.crateAt(0);
+      GameState.player.x = c.x * 9; GameState.player.y = c.y * 9;
+    });
+    await page.waitForTimeout(1500);
+    const s2 = await page.evaluate(() => ScavengersRun.state());
+    assert.ok(s2.crates < crate, `a crate was picked up: ${crate} → ${s2.crates}`);
+
+    // Стоять у ворот сразу после спавна нельзя: вывоз не засчитывается, пока игрок не отъехал.
+    await page.evaluate(() => {
+      const gate = { x: GameState.arena.bases[0].x, y: GameState.arena.bases[0].y };
+      GameState.player.x = gate.x; GameState.player.y = gate.y;
+    });
+    await page.waitForTimeout(5000);
+    const s3 = await page.evaluate(() => ScavengersRun.state());
+    assert.equal(s3.outcome, null, 'no extraction at the gate before leaving');
+  } finally {
+    await browser.close();
+  }
+});

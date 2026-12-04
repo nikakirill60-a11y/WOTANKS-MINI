@@ -72,6 +72,7 @@ function battleFailed(message) {
   battleNotice('3D-бой недоступен', message);
 }
 function startBattle(mode) {
+  if (mode==='scav') return launchBattle(7,null,null,true);
   if (mode==='event') return launchBattle(7,null,ArcadeOps.current().mode.id);
   return launchBattle(mode === 15 || mode === 10 ? mode : 7);
 }
@@ -210,7 +211,7 @@ function makeRosters(playerId, size, random = Math.random, seats = [playerId]) {
   }
   return [allies,enemies];
 }
-async function launchBattle(teamSize, net = null, eventId = null) {
+async function launchBattle(teamSize, net = null, eventId = null, scav = false) {
   if (GameState.gameActive || battleLaunch || !GameState.owned.includes(GameState.selected)) return false;
   if(eventId && (net || teamSize!==7 || eventId!==ArcadeOps.current().mode.id))return false;
   AudioSystem.stopPreview();AudioSystem.unlock(); // before awaiting local meshes (mobile gesture gate)
@@ -223,11 +224,13 @@ async function launchBattle(teamSize, net = null, eventId = null) {
     );
     const g = GameState,
       training = teamSize === 1;
-    const map = net ? net.room.map : BattleMaps.randomId();
+    const map = net ? net.room.map : scav ? 'scavengers' : BattleMaps.randomId();
     const arena = BattleMaps.create(map),
       navigation = new BattleNavigation(arena);
-    const playerId = net ? net.drivers.get(net.me).tank : g.selected;
-    if (!g.owned.includes(playerId)) throw Error('Машина больше не в ангаре.');
+    // «Мусорщики»: на выезд всегда стартовый корпус Gendron, даже если его нет в ангаре.
+    const playerId = scav ? Scavengers.STARTER_HULL : net ? net.drivers.get(net.me).tank : g.selected;
+    if (!scav && !g.owned.includes(playerId)) throw Error('Машина больше не в ангаре.');
+    if (scav && !ScavengersRun.canLaunch(playerId)) throw Error('В Мусорном квартале доступна только стартовая техника.');
     const teams = net ? net.teams : training ? [[playerId], [document.getElementById('enemy-select').value]] : makeRosters(playerId, teamSize);
     const briefing = showDeploymentRoster(arena, teams, net, ticket.signal);
     const formation = battleFormation(arena, navigation, teams, net?.drivers);
@@ -283,6 +286,7 @@ async function launchBattle(teamSize, net = null, eventId = null) {
     });
     g.player = g.units[net?.me ?? 0];
     g.operation = eventId ? new ArcadeOps.Match(eventId,g.units,g.player) : null;
+    g.scav = scav ? ScavengersRun.start(arena, g.player) : null;
     navigation.recon?.sample(g.units, 0);
     updateScale();
     const drum = g.player.usesMagazine;
@@ -345,7 +349,8 @@ function beginSortie() {
 // Both practice modes use training=true. Skip the entire payout, before spending
 // a booster, applying kill XP or ornaments, or drawing a container.
 function settleBattleRewards(g, won) {
-  if (g.training) return null;
+  // Тренировка и «Мусорщики» не платят обычные награды: лут идёт через ведомость вывоза.
+  if (g.training || g.scav) return null;
   let silver = Math.floor(g.battleDmg * 0.5 + g.battleKills * 200);
   let xpReward = Math.floor(g.battleKills * 500 + (won ? 300 : 100));
   let xpMul = 1,
@@ -413,6 +418,10 @@ function endBattle(won) {
   document.getElementById('result-title').style.color = won ? '#2ecc71' : '#e74c3c';
 
   const lines = [`Урон: ${Math.floor(GameState.battleDmg)}`, `Фрагов: ${GameState.battleKills}`];
+  if (GameState.scav) {
+    const s = ScavengersRun.summary();
+    lines.unshift(s.outcome === 'extracted' ? `Мусорщики · вывезено ${s.count}` : `Мусорщики · сгорело ${s.count}`);
+  }
   if(GameState.operation){const op=GameState.operation;lines.unshift(op.mode.name+(op.mode.id==='boss'?` · ${op.score.join(' : ')}`:''));}
   const resultNote = document.getElementById('result-tree');
   if (rewards) {

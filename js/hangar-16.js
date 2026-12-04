@@ -11,6 +11,8 @@ const Hangar16 = (() => {
   const label = (choice, cycle) =>
     choice === 'train'
       ? 'Тренировка'
+      : choice === 'scav'
+        ? 'Мусорщики'
       : choice === 'event'
         ? cycle.mode.name
         : `Обычный · ${choice} × ${choice}`;

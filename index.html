@@ -10,6 +10,7 @@
   <!-- СТИЛИ -->
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/features.css">
+  <link rel="stylesheet" href="css/battle-scav.css">
   <link rel="stylesheet" href="css/hangar.css">
   <link rel="stylesheet" href="css/battle.css">
   <link rel="stylesheet" href="css/artillery.css">
@@ -395,7 +396,7 @@
 <dialog id="mode-desk" class="ct-desk" aria-labelledby="mode-desk-title"><header class="desk-heading"><div><p class="ct-label">БОЕВОЙ ТЕРМИНАЛ &nbsp; / &nbsp; ВЫБОР ВЫЕЗДА</p><h2 id="mode-desk-title">Режим боя</h2></div><button type="button" class="desk-close" aria-label="В ангар" onclick="this.closest('dialog').close()"><svg class="ct-icon" aria-hidden="true"><use href="#ico-close"></use></svg></button></header><p id="mode-empty" class="desk-copy" hidden>В ангаре нет техники. Откройте древо развития внизу ангара и бесплатно возьмите машину I уровня.</p><div id="battle-controls"><div class="format-row" aria-label="Обычные бои"><h3>Обычный бой</h3><div class="format-picks"><button data-mode="7">7 × 7</button><button data-mode="10">10 × 10</button><button data-mode="15">15 × 15</button></div></div>
       <div class="mode-feature"><div class="ct-label"><i class="ct-led"></i> ОСОБЫЙ РЕЖИМ <span>РОТАЦИЯ / 72 Ч</span></div><h3 id="mode-current"></h3><p id="mode-info"></p><div class="mode-cycle"><span id="mode-following"></span><b id="mode-clock"></b></div><button class="desk-action" data-mode="event">Выбрать событие</button></div>
       <details id="rotation-rules"><summary>Все шесть режимов</summary><ol id="mode-rules"></ol></details>
-      <p class="platoon-access"><button type="button" id="platoon-open" onclick="Platoons.open()">Взводы ↗</button></p><div class="format-row"><h3>Полигон</h3><div class="format-picks"><button data-mode="train">Тренировка</button><button id="lesson-open">Обучение</button></div></div>            <div id="training-panel" hidden>
+      <p class="platoon-access"><button type="button" id="platoon-open" onclick="Platoons.open()">Взводы ↗</button></p><div class="format-row"><h3>Полигон</h3><div class="format-picks"><button data-mode="train">Тренировка</button><button data-mode="scav">Мусорщики</button><button id="lesson-open">Обучение</button></div></div>            <div id="training-panel" hidden>
               <p class="training-note">Тренировка без наград: золото, серебро, опыт и ящики не начисляются.</p>
               <div class="training-options">
                 <label for="train-nat-select">Нация соперника</label><select id="train-nat-select" onchange="fillEnemySelect()"></select>
@@ -528,6 +529,7 @@
 <div id="hud">
   <header class="combat-top">
     <div class="combat-location"><span class="combat-eyebrow" id="combat-sector"></span><strong id="combat-map"></strong></div>
+    <div id="scav-hud" class="scav-hud" hidden></div>
     <button class="combat-score" id="score-toggle" type="button" aria-expanded="false" aria-controls="battle-roster" aria-label="Состав команд"><span id="allies-list"></span><i>:</i><span id="enemies-list"></span></button>
     <button type="button" id="battle-exit">Меню</button>
   </header>
@@ -688,6 +690,7 @@
     <script src="js/battle-ground.js"></script>
     <script src="js/sector-expansion.js"></script>
     <script src="js/scavengers.js"></script>
+    <script src="js/scavengers-run.js"></script>
     <script src="js/battle-maps.js"></script>
     <script src="js/battle-navigation.js"></script>
     <script src="js/battle-recon.js"></script>

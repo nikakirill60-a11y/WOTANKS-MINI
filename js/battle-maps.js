@@ -151,6 +151,7 @@ const BattleMaps = (() => {
     };
     const arena = build('scavengers', spec);
     arena.spawns = spawns;
+    arena.city = city;
     // Здания города — прямоугольники без лотов: ширину, глубину и высоту задаёт сам блок.
     for (const b of city.blocks) {
       arena.walls.push({ ...arenaRect(b.x + b.w / 2, b.y + b.h / 2, b.w, b.h), type: 'building',

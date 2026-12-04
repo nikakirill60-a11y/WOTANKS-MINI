@@ -19,6 +19,8 @@ function firePlayer() {
 }
 function driveIntent() {
   const g = GameState, j = g.joystickData, k = g.keys;
+  // An empty tank stalls: no throttle or steering until fuel is found.
+  if (ScavengersRun.stalled()) return {forward:0,turn:0,brake:false};
   const forward = Number(!!(k.KeyW || k.ArrowUp)) - Number(!!(k.KeyS || k.ArrowDown)) || -j.dy;
   const turn = Number(!!(k.KeyD || k.ArrowRight)) - Number(!!(k.KeyA || k.ArrowLeft)) || j.dx;
   const brake = k.Space || ((k.KeyW || k.ArrowUp) && (k.KeyS || k.ArrowDown));
@@ -193,6 +195,7 @@ function update() {
   updateBullets();
   CombatMechanics.update(TICK / 1000);
   updateVisualEffects();
+  if (g.scav && ScavengersRun.tick(TICK / 1000)) return;
   if (g.operation) {const winner=g.operation.tick(TICK/1000);if(winner!==null)endBattle(winner===0);return;}
   soloRank?.observe(g.units);
   const enemies = g.units.some((u) => u.team === 'enemy' && !u.dead);

@@ -70,3 +70,42 @@ test('scavengers run: fuel burns, crates are picked up, gate does not extract at
     await browser.close();
   }
 });
+
+test('workshop: armour is chosen in the mode desk and carried into the run; bare hull cannot fire', { timeout: 240000 }, async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    args: ['--no-sandbox', '--no-zygote', '--single-process', '--disable-gpu',
+      '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    await page.goto(index, { waitUntil: 'load', timeout: 60000 });
+    const start = Date.now();
+    while (Date.now() - start < 30000 &&
+      await page.evaluate(() => document.getElementById('entry-guest').disabled))
+      await page.waitForTimeout(300);
+    await page.evaluate(() => document.getElementById('entry-guest').click());
+    await page.waitForFunction(() => document.getElementById('entry-screen').hidden, null, { timeout: 30000 });
+
+    await page.evaluate(() => document.getElementById('mode-desk').showModal());
+    assert.equal(await page.evaluate(() => document.getElementById('scav-workshop').hidden), true, 'workshop hidden for rotation modes');
+    await page.evaluate(() => document.querySelector('#mode-desk [data-mode="scav"]').click());
+    assert.equal(await page.evaluate(() => document.getElementById('scav-workshop').hidden), false, 'workshop shown for the run');
+    await page.evaluate(() => document.querySelector('#scav-workshop input[data-armor="steel"]').click());
+    await page.evaluate(() => document.querySelector('#scav-workshop input[data-armor="logs"]').click());
+    assert.deepEqual(await page.evaluate(() => GameState.scavArmor), ['steel', 'logs']);
+    await page.evaluate(() => document.getElementById('accept-mode').click());
+
+    await page.evaluate(async () => {
+      await startBattle('scav');
+      const t = Date.now();
+      while (!GameState.gameActive && Date.now() - t < 90000) await new Promise((r) => setTimeout(r, 250));
+    });
+    assert.equal(await page.evaluate(() => GameState.gameActive), true, 'battle started');
+    const s = await page.evaluate(() => ScavengersRun.state());
+    assert.deepEqual(s.armor, ['steel', 'logs'], 'armour carried into the run');
+    assert.equal(await page.evaluate(() => ScavengersRun.blocksFire()), true, 'bare hull cannot fire');
+  } finally {
+    await browser.close();
+  }
+});

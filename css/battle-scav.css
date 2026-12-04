@@ -6,3 +6,9 @@
   font: 600 13px/1.2 system-ui, sans-serif; letter-spacing: 0.02em; pointer-events: none; z-index: 40;
 }
 .scav-hud[hidden] { display: none; }
+
+/* «Мусорщики»: мастерская брони в окне выбора режима. */
+.scav-workshop { margin: 10px 0; display: grid; gap: 6px; }
+.scav-workshop[hidden] { display: none; }
+.scav-workshop h3 { margin: 0; }
+.scav-workshop label { font-size: 13px; }

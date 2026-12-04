@@ -37,6 +37,7 @@ const ScavengersRun = (() => {
       gate: { x: gate.x / SCALE, y: gate.y / SCALE },
       crates: placeCrates(arena.city, arena.spec.seed),
       litres: Scavengers.TANK_LITRES,
+      armor: (GameState.scavArmor || []).filter((id) => Scavengers.ARMOR[id]),
       stalled: false,
       stalledFor: 0,
       holdFor: 0,
@@ -62,7 +63,7 @@ const ScavengersRun = (() => {
     for (const c of run.crates) near = Math.min(near, dist(p, c));
     const fuel = run.stalled ? 'ПУСТО' : `${Math.round(run.litres)} л`;
     run.hud.textContent = `Топливо: ${fuel} · В сумке: ${book().bagSize()} · Ящик: ${
-      Number.isFinite(near) ? Math.round(near) + ' м' : '—'} · Вывоз у ворот`;
+      Number.isFinite(near) ? Math.round(near) + ' м' : '—'} · Голый корпус, без стрельбы · Вывоз у ворот`;
   }
 
   function finish(outcome) {
@@ -84,7 +85,7 @@ const ScavengersRun = (() => {
       return true;
     }
     const moving = speedOf(p) > 0.5;
-    const lps = Scavengers.fuelRate(DB[p.id].cls, [], { engineOn: !run.stalled, moving });
+    const lps = Scavengers.fuelRate(DB[p.id].cls, run.armor, { engineOn: !run.stalled, moving });
     const step = Scavengers.burn(run.litres, lps, dt);
     run.litres = step.litres;
     if (step.stalled && !run.stalled) {
@@ -135,7 +136,9 @@ const ScavengersRun = (() => {
     start,
     tick,
     stalled: () => !!(run && !run.done && run.stalled),
-    state: () => (run ? { litres: run.litres, stalled: run.stalled, crates: run.crates.length, picked: run.picked, bag: book().bagSize(), outcome: run.done } : null),
+    // В рейд уходит голый корпус: башни и орудия нет до сборки из модулей в ангаре.
+    blocksFire: () => !!(run && !run.done),
+    state: () => (run ? { litres: run.litres, stalled: run.stalled, crates: run.crates.length, picked: run.picked, bag: book().bagSize(), outcome: run.done, armor: run.armor.slice() } : null),
     summary: () => (run ? { outcome: run.outcome || null, count: run.count ?? book().bagSize(), picked: run.picked } : null),
     crateAt: (i) => (run && run.crates[i]) || null,
     stash: () => book().stash(),

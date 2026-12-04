@@ -62,6 +62,7 @@ const Hangar16 = (() => {
     for (const b of el('mode-desk').querySelectorAll('[data-mode]'))
       b.setAttribute('aria-pressed', String(b.dataset.mode === String(draft)));
     el('training-panel').hidden = draft !== 'train';
+    el('scav-workshop').hidden = draft !== 'scav';
     schedule();
   }
   function renderStock() {
@@ -168,6 +169,10 @@ const Hangar16 = (() => {
       el('control-modal').classList.remove('show');
       open('stock-desk');
     };
+    for (const box of el('scav-workshop').querySelectorAll('input[data-armor]'))
+      box.addEventListener('change', () => {
+        GameState.scavArmor = [...el('scav-workshop').querySelectorAll('input[data-armor]:checked')].map((b) => b.dataset.armor);
+      });
     el('accept-mode').onclick = () => {
       selected = draft;
       el('mode-desk').close();

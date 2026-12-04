@@ -12,6 +12,8 @@ function firePlayer() {
   const g = GameState,
     p = g.player;
   if (!g.gameActive || !BattleInput.running || g.platoon?.result || !p || p.dead) return;
+  // «Мусорщики»: в рейд уходит голый корпус без башни, стрелять нечем.
+  if (ScavengersRun.blocksFire()) return;
   const sight = BattleView.artillery;
   if (sight) BattleInput.consumeLook();
   if (g.platoon && !g.platoon.host) g.platoon.action('fire');

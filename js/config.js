@@ -21,7 +21,7 @@ const CONFIG = {
     china: 'Китай',
     italy: 'Италия',
     france: 'Франция',
-    sweden: 'Швеция', hungary: 'Венгрия', finland: 'Финляндия', 'new-zealand': 'Новая Зеландия'
+    sweden: 'Швеция', hungary: 'Венгрия', poland: 'Польша', finland: 'Финляндия', 'new-zealand': 'Новая Зеландия'
   },
   TANK_CLASSES: { lt: 'ЛТ', mt: 'СТ', ht: 'ТТ', td: 'ПТ', spg: 'САУ' },
   SPG_ROUND: { name: 'ОФ', sMul: 1, dMul: 1, penMul: 1, color: '#ffd48b' },

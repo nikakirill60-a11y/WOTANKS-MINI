@@ -138,6 +138,9 @@ def fit_m24(data):
 
 def prepare(data, slug):
     import national_models
+    import polish_models
+    if data['source'].startswith(polish_models.ARCHIVE+' / '):
+        return polish_models.prepare(data)
     if data['source'].startswith(national_models.ARCHIVE+' / '):
         return national_models.prepare(data)
     if data['id'].startswith('GBS-'):

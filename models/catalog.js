@@ -598,6 +598,57 @@ const UK_FV4005 = britishLine([
   [54,'FV4004 Conway','td',1550,600,12500,260,132,132,35,139.7],
   [55,'FV4005 Stage II','td',1850,1150,24000,230,76,14,35,183,{yawLimits:[-90,90]}]
 ], UK_BADGER.slice(0,4));
+// Poland: four research lines from the supplied sheets. Their common root is 4TP → 14TP, which
+// the CS, SDP and Wz lines share. Classes are inferred from the sheets: no turret armour ("—") is
+// a tank destroyer, turret ≤20 mm light, ≤140 mm medium, above that heavy. Damage is per shot;
+// a magazine multiplies it into alpha. Wz. and SDP pairs share one geometry (same mesh file).
+function polishLine(rows, prefix=[]) {
+  const specs=rows.map(([serial,n,model,hp,dmg,reload,pen,hull,turret,speed,extra={}],i)=>{
+    const tier=prefix.length+i+1, mag=extra.mag||1;
+    const cls=turret===null?'td':turret<=20?'lt':turret<=140?'mt':'ht';
+    const size=({lt:.70,mt:.80,ht:.98,td:.88})[cls]+tier*.018;
+    return ['PL-'+serial,n,cls,model,hp,dmg*mag,reload,pen,hull,turret,speed,size,270+12*tier,
+      ({lt:.32,mt:.22,ht:.10,td:.27})[cls],{minPitch:-10,maxPitch:20,...(turret===null && {yawLimits:[-10,10]}),...extra}];
+  });
+  return defineLine('poland',specs,prefix);
+}
+const POLISH_TP_BRANCH = polishLine([
+  ['001','4TP','polish-001',115,15,3600,36,13,13,48,{mag:5,clipMs:300}],
+  ['002','7TP','polish-002',180,45,2300,52,17,15,37],
+  ['003','10TP','polish-003',260,50,2400,62,20,20,56],
+  ['004','14TP','polish-004',380,65,2600,80,50,50,50],
+  ['005','25TP KSUST II','polish-005',580,135,4200,125,50,70,52],
+  ['006','40TP Habicha','polish-006',960,240,7400,152,90,120,35],
+  ['007','45TP Habicha','polish-007',1350,320,9200,192,110,180,35],
+  ['008','53TP Markowskiego','polish-008',1600,420,11400,218,120,230,40],
+  ['009','50TP Tyszkiewicza','polish-009',2000,560,14200,250,140,260,35],
+  ['010','60TP Lewandowskiego','polish-010',2600,750,17500,250,160,280,35]
+]);
+const POLISH_ROOT = POLISH_TP_BRANCH.slice(0,4);
+const POLISH_CS_BRANCH = polishLine([
+  ['011','DS PZInż','polish-011',560,125,3700,125,55,60,50],
+  ['012','B.U.G.I.','polish-012',800,280,8200,155,70,90,50],
+  ['013','CS-44','polish-013',1120,300,8000,185,90,140,48],
+  ['014','CS-53','polish-014',1380,300,7200,212,95,170,50],
+  ['015','CS-59','polish-015',1680,390,8600,252,110,200,50],
+  ['016','CS-63','polish-016',2000,390,7200,258,110,240,70]
+], POLISH_ROOT);
+const POLISH_SDP_BRANCH = polishLine([
+  ['017','SDP 40 Zadymka','polish-017',480,135,3600,145,70,null,45],
+  ['018','SDP 44 Burza','polish-018',700,260,6800,180,100,null,45],
+  ['019','SDP 57 Gowika','polish-019',950,360,8800,215,130,null,42],
+  ['020','SDP 58 Kilana','polish-020',1350,650,13800,250,180,null,40],
+  ['021','SDP 60 Gonkiewicza','polish-021',1750,750,14200,275,220,null,40],
+  ['022','NC 70 Błyskawica','polish-022',2100,800,13800,290,260,null,40]
+], POLISH_ROOT);
+const POLISH_WZ_BRANCH = polishLine([
+  ['023','Wz.40','polish-017',470,130,3500,148,65,null,48,{modelId:'PL-017'}],
+  ['024','Wz.44','polish-018',680,240,6200,188,95,null,48,{modelId:'PL-018'}],
+  ['025','Wz.57D','polish-019',920,320,7600,225,120,null,48,{modelId:'PL-019'}],
+  ['026','Wz.58T','polish-020',1300,440,9200,260,170,null,52,{modelId:'PL-020'}],
+  ['027','Wz.60 Niedźwiedź','polish-021',1700,500,9400,285,210,null,54,{modelId:'PL-021'}],
+  ['028','Wz.70 Żubr','polish-022',2000,580,9800,305,250,null,56,{modelId:'PL-022'}]
+], POLISH_ROOT);
 function nationTree(number,title,...routes) {
   // A route can join an existing line (Strv m/40L → Sav m/43). Either predecessor
   // unlocks that same node. Keep t.parent as the canonical ancestry for legacy saves.
@@ -631,6 +682,9 @@ const BRANCHES = Object.freeze({
     FRENCH_13_105_BRANCH, FRENCH_EBR_BRANCH, FRENCH_MURAT_BRANCH, FRENCH_155_BRANCH),
   uk: nationTree('08','Британия · десять веток от Vickers Medium Mk. I',
     UK_MANTICORE, UK_VICKERS, UK_CENTURION, UK_FV4202, UK_CONCEPT, UK_CONQUEROR, UK_FV215B, UK_CANOPENER, UK_BADGER, UK_FV4005)
+,
+  poland: nationTree('09','Польша · четыре ветки от 4TP',
+    POLISH_TP_BRANCH, POLISH_CS_BRANCH, POLISH_SDP_BRANCH, POLISH_WZ_BRANCH)
 });
 const PLAYABLE_NATIONS = Object.freeze(Object.keys(BRANCHES));
 // Specials share the same arcade visibility/scale defaults, regardless of acquisition.

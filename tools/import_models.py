@@ -65,6 +65,11 @@ def extract(src):
     import french_running_gear as french
     if model_id in french.EXPORT_IDS and 'nation:"france"' in meta:
         source = f'{french.ARCHIVE} / {src.name} · {string("source")} · {string("url")}'
+    import polish_models as polish
+    if re.fullmatch(r'P[0-9]{3}', model_id) and src.name.startswith(model_id[1:]+'-') and 'nation:"poland"' in meta:
+        # Real WG geometry via unicum-gg/wot.models; the viewer's own sourceUrl is a placeholder.
+        source = f'{polish.ARCHIVE} / {src.name} · {string("source")} · {string("url")}'
+        model_id = 'PL-' + model_id[1:]
     import national_models as national
     if re.fullmatch(r'V[0-9]{3}',model_id) and src.name.startswith(model_id[1:]+'-'):
         serial = model_id[1:]

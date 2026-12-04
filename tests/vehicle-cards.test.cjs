@@ -33,7 +33,7 @@ test('all national flag plates decode from disk, including reserves, without add
       return [...PLAYABLE_NATIONS].sort();
     } finally { frame.remove(); }
   }, keys);
-  assert.deepEqual(branches, ['france','germany','hungary','japan','sweden','usa','ussr']);
+  assert.deepEqual(branches, ['france','germany','hungary','japan','poland','sweden','uk','usa','ussr']);
 });
 
 test('mobile: every research and special vehicle keeps its own cut-out over its national flag, independent of the browsed tree', async t => {

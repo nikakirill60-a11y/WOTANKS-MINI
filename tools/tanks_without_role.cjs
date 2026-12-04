@@ -6,7 +6,7 @@ const ctx = vm.createContext({});
 for (const f of ['models/catalog.js', 'js/tank-roles.js'])
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 const { DB, LISTED_TANKS, TankRoles } = vm.runInContext('({DB,LISTED_TANKS,TankRoles})', ctx);
-const NAT = { ussr: 'СССР', germany: 'Германия', uk: 'Великобритания', usa: 'США', france: 'Франция', japan: 'Япония', china: 'Китай', sweden: 'Швеция', italy: 'Италия', hungary: 'Венгрия', czech: 'Чехословакия', poland: 'Польша' };
+const NAT = { ussr: 'СССР', germany: 'Германия', uk: 'Великобритания', usa: 'США', france: 'Франция', japan: 'Япония', china: 'Китай', sweden: 'Швеция', italy: 'Италия', hungary: 'Венгрия', poland: 'Польша', czech: 'Чехословакия', poland: 'Польша' };
 const CLS = { lt: 'ЛТ', mt: 'СТ', ht: 'ТТ', td: 'ПТ-САУ', spg: 'САУ' };
 const SRC = { premium: 'премиум', collection: 'коллекция' };
 const rows = LISTED_TANKS

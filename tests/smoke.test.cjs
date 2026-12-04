@@ -655,7 +655,7 @@ test('all ten selected plans become playable WebGL arenas with exploration, cont
         return info;
       },{id,size});
       const label=id+' '+size+'×'+size;
-      assert.equal(info.player,playerName);assert.ok(info.nations.length>=7 && info.nations.every(n=>['france','germany','hungary','japan','sweden','usa','ussr','new-zealand'].includes(n)));assert.ok(info.different && info.inBand && info.onBase,label+' different rosters, matched range and SPG base duty');
+      assert.equal(info.player,playerName);assert.ok(info.nations.length>=7 && info.nations.every(n=>['france','germany','hungary','japan','poland','sweden','uk','usa','ussr','new-zealand'].includes(n)));assert.ok(info.different && info.inBand && info.onBase,label+' different rosters, matched range and SPG base duty');
       assert.equal(info.id,id);assert.ok(info.sizeOK && info.hudOK,label);plans.add(info.plan);
       assert.ok(info.mesh.triangles>1000 && info.mesh.units===size*2,label+' scene');
       assert.deepEqual(info.initialScore,[size,size],label+' initial HUD counts the actual line-ups');

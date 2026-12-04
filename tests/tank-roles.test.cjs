@@ -12,9 +12,9 @@ test('canonical role registry covers every eligible tier VI–X vehicle and keep
     eligible=LISTED_TANKS.filter(t=>t.tier>=6&&t.tier<=10&&(!t.source||['premium','collection'].includes(t.source))),
     classNumber={lt:1,mt:2,ht:3,td:4,spg:5};
   assert.equal(Object.keys(TankRoles.explicit).length,294);
-  assert.equal(eligible.length,372);
+  assert.equal(eligible.length,392);
   assert.equal(eligible.filter(t=>TankRoles.explicit[t.id]).length,292);
-  assert.equal(eligible.filter(t=>!TankRoles.explicit[t.id]).length,80);
+  assert.equal(eligible.filter(t=>!TankRoles.explicit[t.id]).length,100);
   for(const tank of eligible){
     const role=TankRoles.of(tank.id);
     assert.ok(role,tank.id+' has no role');

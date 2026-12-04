@@ -13,7 +13,7 @@ if (/\b(?:href|download)\s*=\s*["'][^"']*\.zip\b/i.test(template) || /Скача
   throw Error('The game entry and hangar must not offer a ZIP download');
 }
 const filmArchives = new Set(['CITY-TANKS-TRAILER.zip','CITY-TANKS-1.3-TRAILER.zip']); // standalone films, not the game
-for (const name of ['CITY-TANKS-1.6-TRAILER.mp4','UPDATE-1.6.txt']) {
+for (const name of ['CITY-TANKS-1.6-TRAILER.mp4','UPDATE-1.7.txt']) {
   if (!existsSync(join(root, name))) throw Error('Missing release file: '+name);
 }
 rmSync(out, {recursive:true, force:true});
@@ -42,5 +42,5 @@ const files = ['index.html','CITY-TANKS-1.6-TRAILER.mp4','models/catalog.js'].ma
   const bytes = readFileSync(join(out,path));
   return {path,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')};
 });
-writeFileSync(join(out,'release.json'),JSON.stringify({version:'1.6',channel:live?'production':'preview',files},null,2)+'\n');
-console.log(`CITY TANKS 1.6 / ${live?'production: existing guest and cloud saves':'preview: isolated local garages'} / dist`);
+writeFileSync(join(out,'release.json'),JSON.stringify({version:'1.7',channel:live?'production':'preview',files},null,2)+'\n');
+console.log(`CITY TANKS 1.7 / ${live?'production: existing guest and cloud saves':'preview: isolated local garages'} / dist`);

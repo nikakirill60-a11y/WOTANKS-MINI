@@ -64,7 +64,7 @@ for (const mobile of [false, true])
       assert.ok(state.bottom <= state.screen);
       assert.ok(state.button);
       assert.deepEqual(state.rails, ['Профиль', 'Магазин', 'Инвентарь', 'Топы', 'Коды', 'Ещё', 'Настройки']);
-      assert.deepEqual(state.catalog, [532, 533, 10, 8]);
+      assert.deepEqual(state.catalog, [560, 561, 10, 9]);
       const [x, y] = state.coords;
       await p.mouse.move(x, y);
       await p.mouse.down();

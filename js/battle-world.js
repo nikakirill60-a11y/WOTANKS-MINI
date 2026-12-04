@@ -10,7 +10,9 @@ function buildBattleWorld(scene, state) {
     sand = arena.id === 'desert',
     port = arena.id === 'port',
     frost = arena.id === 'frost',
-    quarry = arena.id === 'quarry';
+    quarry = arena.id === 'quarry',
+    // Мусорный квартал: дома с фасадами, но без декора городских ворот.
+    scavenged = arena.id === 'scavengers';
   const weather = WeatherEngine.currentWeather, night=weather==='night';
   let seed = spec.seed;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -364,7 +366,7 @@ function buildBattleWorld(scene, state) {
   // owner of each piece so a fallen building and its shadow disappear together.
   const buildings = new Map();
   const facades =
-    city || port
+    city || port || scavenged
       ? ['#9c7764', '#a89678', '#89928b', '#8f7467'].map((color, index) => {
           const map = texture(384, 256, (ctx) => {
             ctx.fillStyle = color;

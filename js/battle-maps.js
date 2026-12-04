@@ -126,8 +126,42 @@ const BattleMaps = (() => {
     ...EXPANSION_SECTORS
   };
   function create(id) {
+    if (id === 'scavengers') return cityArena(Date.now() % 100000 || 1);
     if (!Object.hasOwn(specs,id)) throw Error('Неизвестная карта.');
-    const spec=specs[id], m=BATTLE_UNITS_PER_METRE, point=([x,y])=>({x:x*m,y:y*m});
+    return build(id, specs[id]);
+  }
+  // «Мусорщики»: город 2000 × 2000 м. Не входит в specs, поэтому не попадает в случайную ротацию.
+  function cityArena(seed = 1) {
+    const city = Scavengers.makeCity(seed),
+      m = BATTLE_UNITS_PER_METRE, half = city.size / 2,
+      // Спавн не внутри дома и не у стены: запас 9 м на корпус.
+      isFree = (x, y) => !city.blocks.some((b) =>
+        x > b.x - 9 && x < b.x + b.w + 9 && y > b.y - 9 && y < b.y + b.h + 9),
+      spawns = Scavengers.placeSpawns(city, 2, seed, isFree);
+    const streetRoads = city.streets.map((s) => s.axis === 'x'
+      ? ['asphalt', s.width, [[-half, s.at], [half, s.at]]]
+      : ['asphalt', s.width, [[s.at, -half], [s.at, half]]]);
+    const spec = {
+      name: 'Мусорный квартал', sector: '11', size: [city.size, city.size], base: [spawns.players[0].x, spawns.players[0].y],
+      spread: 60, hubs: [[0, 0]], seed, chapter: 'Ночной обход', mood: 'Переулки и дворы',
+      weather: ['clear', 'night'], ground: '#6c6657', ink: '#a79a80', sky: ['#4f6073', '#c9a98a'], light: '#dcc3a0',
+      bearing: 2, detail: 'Кварталы разрезаны узкими переулками. Широкие улицы ведут к центру, где дома выше, а ящики ценнее.',
+      sights: [], view: [0, 40, 60], plantings: [], hills: [], roads: streetRoads, zones: {}, ponds: [],
+      sites: {}
+    };
+    const arena = build('scavengers', spec);
+    arena.spawns = spawns;
+    // Здания города — прямоугольники без лотов: ширину, глубину и высоту задаёт сам блок.
+    for (const b of city.blocks) {
+      arena.walls.push({ ...arenaRect(b.x + b.w / 2, b.y + b.h / 2, b.w, b.h), type: 'building',
+        height: b.floors * 3.4 * m, solid: true, hp: 300, maxHp: 300, zone: b.zone });
+    }
+    return arena;
+  }
+  const arenaRect = (x, y, w, h) => ({ x: (x - w / 2) * BATTLE_UNITS_PER_METRE, y: (y - h / 2) * BATTLE_UNITS_PER_METRE,
+    w: w * BATTLE_UNITS_PER_METRE, h: h * BATTLE_UNITS_PER_METRE });
+  function build(id, spec) {
+    const m=BATTLE_UNITS_PER_METRE, point=([x,y])=>({x:x*m,y:y*m});
     const rect=(x,y,w,h)=>({x:(x-w/2)*m,y:(y-h/2)*m,w:w*m,h:h*m});
     const arena={id,spec,bounds:point(spec.size.map(s=>s/2)),revision:0,walls:[],zones:[],paths:[],water:[],
       sights:spec.sights.map(([key,name])=>({...point(spec.sites[key][0]),name})),
@@ -191,5 +225,5 @@ const BattleMaps = (() => {
   }
   const sectorIds = Object.freeze(Object.keys(specs));
   const randomId = (random = Math.random) => sectorIds[Math.floor(random() * sectorIds.length)];
-  return { specs, create, onPath, randomId };
+  return { specs, create, cityArena, onPath, randomId };
 })();

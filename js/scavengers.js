@@ -64,12 +64,12 @@ const Scavengers = (() => {
   }
 
   // Игроки разнесены по окраине; боты распределены по улицам по зонам.
-  function placeSpawns(city, playerCount, seed = 1) {
+  function placeSpawns(city, playerCount, seed = 1, isFree = () => true) {
     const random = rng(seed ^ 0x9e3779b9), half = city.size / 2, ring = 760,
       minGap = 600, players = [];
     for (let attempt = 0; players.length < playerCount && attempt < 500; attempt++) {
       const a = random() * Math.PI * 2, p = { x: Math.cos(a) * ring, y: Math.sin(a) * ring };
-      if (players.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= minGap)) players.push(p);
+      if (isFree(p.x, p.y) && players.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= minGap)) players.push(p);
     }
     if (players.length < playerCount) throw Error('Не удалось разнести спавны игроков.');
     const streets = city.streets.filter((s) => s.axis === 'x'),
@@ -77,7 +77,7 @@ const Scavengers = (() => {
     for (const s of streets) {
       for (let x = -half + 60; x < half - 60; x += 180) {
         const y = s.at + (random() - 0.5) * 6;
-        botSpots.push({ x, y, zone: zoneAt(x, y).id });
+        if (isFree(x, y)) botSpots.push({ x, y, zone: zoneAt(x, y).id });
       }
     }
     return { players, botSpots };

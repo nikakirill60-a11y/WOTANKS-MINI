@@ -66,6 +66,35 @@ test('scavengers run: fuel burns, crates are picked up, gate does not extract at
     await page.waitForTimeout(5000);
     const s3 = await page.evaluate(() => ScavengersRun.state());
     assert.equal(s3.outcome, null, 'no extraction at the gate before leaving');
+
+    // Вывоз: отъехать на 100 м, вернуться к воротам и постоять. Лут должен попасть в прогресс (scavStash).
+    // Ящик может быть топливным (в бак, не в сумку): подбираем ящики, пока сумка не станет непустой.
+    const bag = await page.evaluate(async () => {
+      for (let i = 0; i < 40 && ScavengersRun.state().bag === 0; i++) {
+        const c = ScavengersRun.crateAt(0);
+        if (!c) break;
+        GameState.player.x = c.x * 9; GameState.player.y = c.y * 9;
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      return ScavengersRun.state().bag;
+    });
+    assert.ok(bag > 0, `bag holds a picked crate: ${bag}`);
+    await page.evaluate(() => {
+      const b = GameState.arena.bases[0];
+      GameState.player.x = b.x + 100 * 9; GameState.player.y = b.y;
+    });
+    await page.waitForTimeout(2000);
+    await page.evaluate(() => {
+      const b = GameState.arena.bases[0];
+      GameState.player.x = b.x; GameState.player.y = b.y;
+    });
+    // Игровое время в headless идёт медленнее настенного: ждём, пока 3 с стояния у ворот наберутся.
+    await page.waitForFunction(() => ScavengersRun.summary()?.outcome === 'extracted', null, { timeout: 150000 }).catch(() => {});
+    const sum = await page.evaluate(() => ({ ...ScavengersRun.summary(), stash: GameState.scavStash.length }));
+    const dbg = await page.evaluate(() => ScavengersRun.state());
+    assert.equal(sum.outcome, 'extracted', `extracted at the gate: ${JSON.stringify(sum)} ${JSON.stringify(dbg)}`);
+    assert.equal(sum.stash, sum.count, 'extracted loot is saved in the player progress');
+    assert.equal(await page.evaluate(() => ScavengersRun.stash().length), sum.count, 'ledger reads the saved stash');
   } finally {
     await browser.close();
   }

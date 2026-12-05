@@ -8,10 +8,10 @@ const ScavengersRun = (() => {
   const LEAVE_DISTANCE = 60;       // м: вывоз засчитывается только после выезда от ворот
   const STALL_LIMIT = 60;          // с без топлива — рейд потерян (пешком пока нет)
   const PICKUP_RADIUS = 6;         // м до ящика
-  const memory = {};
-  const storage = typeof localStorage !== 'undefined' ? localStorage : {
-    getItem: (k) => (k in memory ? memory[k] : null),
-    setItem: (k, v) => { memory[k] = String(v); }
+  // Запас лута живёт в прогрессе игрока (GameState.scavStash): уходит в облачное сохранение аккаунта.
+  const storage = {
+    getItem: () => JSON.stringify({ items: Array.isArray(GameState.scavStash) ? GameState.scavStash : [] }),
+    setItem: (_k, v) => { GameState.scavStash = JSON.parse(v).items; saveProgress(); }
   };
   let ledger = null;
   const book = () => ledger || (ledger = Scavengers.createLedger(storage));
@@ -138,7 +138,7 @@ const ScavengersRun = (() => {
     stalled: () => !!(run && !run.done && run.stalled),
     // В рейд уходит голый корпус: башни и орудия нет до сборки из модулей в ангаре.
     blocksFire: () => !!(run && !run.done),
-    state: () => (run ? { litres: run.litres, stalled: run.stalled, crates: run.crates.length, picked: run.picked, bag: book().bagSize(), outcome: run.done, armor: run.armor.slice() } : null),
+    state: () => (run ? { litres: run.litres, stalled: run.stalled, crates: run.crates.length, picked: run.picked, bag: book().bagSize(), outcome: run.done, armor: run.armor.slice(), left: run.left, hold: run.holdFor, gateM: dist(metres(run.player), run.gate) } : null),
     summary: () => (run ? { outcome: run.outcome || null, count: run.count ?? book().bagSize(), picked: run.picked } : null),
     crateAt: (i) => (run && run.crates[i]) || null,
     stash: () => book().stash(),

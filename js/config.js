@@ -137,7 +137,7 @@ function initialProgress() {
     roulette907: {spins:0, prize:'', amount:0},
     appearance: ProfileCollection.restore(),
     tree2026: TreeEvent.counts(), treeSlots2026: TreeEvent.emptySlots(),
-    modules: {}, upgrades: {}, upgradesBought: {},
+    modules: {}, upgrades: {}, upgradesBought: {}, scavStash: [],
     totalBattles: 0, lifetimeWins: 0, lifetimeKills: 0,
     loginCalendar: { claimedDays: [] }, advent2026: { dates: [] }, tutorialDone: false, settings: { volume: 1, lookSensitivity: 1, showTracks: true, lang: 'ru' }
   };
